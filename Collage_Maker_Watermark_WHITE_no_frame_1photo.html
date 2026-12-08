@@ -1,0 +1,3947 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>Конструктор коллажей 900×600</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #eeeeee;
+    font-family: Arial, sans-serif;
+    color: #222;
+}
+
+h1 {
+    margin: 0 0 15px 0;
+    font-size: 24px;
+}
+
+.main {
+    display: flex;
+    gap: 25px;
+    align-items: flex-start;
+}
+
+.editor {
+    background: #ffffff;
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+}
+
+.canvas-wrap {
+    width: 900px;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+#canvas {
+    display: block;
+    width: 900px;
+    height: 600px;
+    max-width: 100%;
+    background: white;
+    cursor: grab;
+    touch-action: none;
+}
+
+#canvas.dragging {
+    cursor: grabbing;
+}
+
+.controls {
+    width: 350px;
+    flex-shrink: 0;
+    background: #ffffff;
+    padding: 18px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+}
+
+.controls h2 {
+    font-size: 18px;
+    margin: 0;
+}
+
+.section {
+    border-top: 1px solid #e5e5e5;
+    padding-top: 14px;
+    margin-top: 14px;
+}
+
+.section-title {
+    font-weight: bold;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.choice-buttons {
+    display: flex;
+    gap: 6px;
+}
+
+.choice-buttons button {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin-top: 0;
+}
+
+button {
+    padding: 9px 10px;
+    margin-top: 7px;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 14px;
+    background: #e5e7eb;
+    color: #222;
+    transition: 0.15s;
+}
+
+button:hover {
+    background: #d7d9dd;
+}
+
+button.active {
+    background: #2563eb;
+    color: white;
+}
+
+.template-buttons {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+
+.template-buttons button {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin-top: 0;
+}
+
+#templateSection {
+    display: none;
+}
+
+#templateSection.visible {
+    display: block;
+}
+
+/* =========================================================
+  КАРТОЧКИ ФОТО
+========================================================= */
+
+.photo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.photo-control {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    min-height: 136px;
+    overflow: hidden;
+
+    border: 1px solid #e1e4e8;
+    border-radius: 10px;
+    background: #fafafa;
+
+    transition: 0.15s;
+}
+
+.photo-control:hover {
+    border-color: #cbd5e1;
+}
+
+/* Превью */
+
+.photo-preview {
+    position: relative;
+    min-height: 136px;
+    background: #e9edf2;
+    overflow: hidden;
+}
+
+.photo-preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 136px;
+    object-fit: cover;
+}
+
+.photo-preview.empty::after {
+    content: "Фото";
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+/* Правая часть */
+
+.photo-content {
+    min-width: 0;
+    padding: 10px 10px 9px 12px;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.photo-title {
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.file-name {
+    font-size: 12px;
+    color: #6b7280;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    margin-bottom: auto;
+}
+
+/* Поле загрузки */
+
+.file-input-wrap {
+    margin-top: 6px;
+}
+
+.file-input-wrap input[type="file"] {
+    width: 100%;
+    font-size: 11px;
+    margin: 0;
+    padding: 0;
+}
+
+/* Кнопки масштаба */
+
+.zoom-buttons {
+    display: flex;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.zoom-buttons button {
+    flex: 1;
+    margin-top: 0;
+
+    padding: 7px 5px;
+
+    background: #2563eb;
+    color: white;
+
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.zoom-buttons button:hover {
+    background: #1d4ed8;
+}
+
+/* Нижняя строка */
+
+.reset-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 5px;
+}
+
+.reset {
+    flex: 1;
+
+    margin-top: 0;
+    padding: 7px 5px;
+
+    background: #e5e7eb;
+    color: #555;
+
+    font-size: 11px;
+}
+
+.reset:hover {
+    background: #d7d9dd;
+}
+
+/* =========================================================
+  ЭКСПОРТ
+========================================================= */
+
+.export {
+    width: 100%;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    margin-top: 16px;
+    padding: 11px;
+}
+
+.export:hover {
+    background: #1d4ed8;
+}
+
+.share {
+    width: 100%;
+    background: #555;
+    color: white;
+    font-size: 14px;
+    padding: 10px;
+}
+
+.share:hover {
+    background: #444;
+}
+
+/* =========================================================
+  ИНФОРМАЦИЯ
+========================================================= */
+
+.info {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #666;
+    line-height: 1.5;
+}
+
+.settings {
+    border-top: 1px solid #e5e5e5;
+    margin-top: 15px;
+    padding-top: 13px;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* =========================================================
+  АДАПТИВ
+========================================================= */
+
+@media (max-width: 1250px) {
+
+    body {
+        padding: 10px;
+    }
+
+    .main {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .editor {
+        width: 100%;
+        padding: 10px;
+    }
+
+    .canvas-wrap {
+        width: 100%;
+    }
+
+    #canvas {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 3 / 2;
+    }
+
+    .controls {
+        width: 100%;
+    }
+}
+
+
+@media (max-width: 600px) {
+
+    h1 {
+        font-size: 20px;
+        margin-bottom: 10px;
+    }
+
+    .controls {
+        padding: 12px;
+    }
+
+    button {
+        min-height: 40px;
+        font-size: 14px;
+    }
+
+    .photo-control {
+        grid-template-columns: 105px minmax(0, 1fr);
+        min-height: 125px;
+    }
+
+    .photo-preview {
+        min-height: 125px;
+    }
+
+    .photo-preview img {
+        min-height: 125px;
+    }
+
+    .photo-content {
+        padding: 8px 8px 7px 10px;
+    }
+
+    .photo-title {
+        font-size: 13px;
+    }
+
+    .file-name {
+        font-size: 11px;
+    }
+
+    .file-input-wrap input[type="file"] {
+        font-size: 10px;
+    }
+
+    .zoom-buttons button {
+        font-size: 11px;
+        padding: 6px 3px;
+    }
+
+    .reset {
+        font-size: 10px;
+    }
+
+    .settings {
+        font-size: 12px;
+    }
+
+    .info {
+        font-size: 11px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>Конструктор коллажа</h1>
+
+<div class="main">
+
+    <div class="editor">
+        <div class="canvas-wrap">
+            <canvas id="canvas" width="900" height="600"></canvas>
+        </div>
+    </div>
+
+    <div class="controls">
+
+        <h2>Выберите шаблон</h2>
+
+        <!-- Количество фотографий -->
+
+        <div class="section">
+
+            <div class="section-title">
+                Количество фотографий
+            </div>
+
+            <div class="choice-buttons">
+
+                <button
+                    id="count1"
+                    onclick="setPhotoCount(1)"
+                >
+                    1
+                </button>
+
+                <button
+                    id="count2"
+                    onclick="setPhotoCount(2)"
+                    class="active"
+                >
+                    2
+                </button>
+
+                <button
+                    id="count3"
+                    onclick="setPhotoCount(3)"
+                >
+                    3
+                </button>
+
+                <button
+                    id="count4"
+                    onclick="setPhotoCount(4)"
+                >
+                    4
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- Шаблоны -->
+
+        <div
+            class="section"
+            id="templateSection"
+        >
+
+            <div class="section-title">
+                Шаблон
+            </div>
+
+            <div
+                id="templateButtons"
+                class="template-buttons"
+            ></div>
+
+        </div>
+
+        <!-- Фотографии -->
+
+        <div class="section">
+
+            <div
+                id="photoList"
+                class="photo-list"
+            >
+
+                <!-- Фото 1 -->
+
+                <div
+                    class="photo-control"
+                    data-index="0"
+                >
+
+                    <div
+                        class="photo-preview empty"
+                        id="preview1"
+                    ></div>
+
+                    <div class="photo-content">
+
+                        <div class="photo-title">
+                            Фото 1
+                        </div>
+
+                        <div
+                            class="file-name"
+                            id="fileName1"
+                        >
+                            Файл не выбран
+                        </div>
+
+                        <div class="file-input-wrap">
+                            <input
+                                type="file"
+                                id="photo1"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                        </div>
+
+                        <div class="zoom-buttons">
+
+                            <button
+                                onclick="zoomPhoto(0, 1.1)"
+                            >
+                                Приблизить
+                            </button>
+
+                            <button
+                                onclick="zoomPhoto(0, 0.9)"
+                            >
+                                Отдалить
+                            </button>
+
+                        </div>
+
+                        <div class="reset-row">
+
+                            <button
+                                class="reset"
+                                onclick="resetPhoto(0)"
+                                title="Сбросить изменения"
+                                aria-label="Сбросить изменения"
+                            >
+                                Сбросить изменения ↻
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Фото 2 -->
+
+                <div
+                    class="photo-control"
+                    data-index="1"
+                >
+
+                    <div
+                        class="photo-preview empty"
+                        id="preview2"
+                    ></div>
+
+                    <div class="photo-content">
+
+                        <div class="photo-title">
+                            Фото 2
+                        </div>
+
+                        <div
+                            class="file-name"
+                            id="fileName2"
+                        >
+                            Файл не выбран
+                        </div>
+
+                        <div class="file-input-wrap">
+                            <input
+                                type="file"
+                                id="photo2"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                        </div>
+
+                        <div class="zoom-buttons">
+
+                            <button
+                                onclick="zoomPhoto(1, 1.1)"
+                            >
+                                Приблизить
+                            </button>
+
+                            <button
+                                onclick="zoomPhoto(1, 0.9)"
+                            >
+                                Отдалить
+                            </button>
+
+                        </div>
+
+                        <div class="reset-row">
+
+                            <button
+                                class="reset"
+                                onclick="resetPhoto(1)"
+                                title="Сбросить изменения"
+                                aria-label="Сбросить изменения"
+                            >
+                                Сбросить изменения ↻
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Фото 3 -->
+
+                <div
+                    class="photo-control"
+                    data-index="2"
+                >
+
+                    <div
+                        class="photo-preview empty"
+                        id="preview3"
+                    ></div>
+
+                    <div class="photo-content">
+
+                        <div class="photo-title">
+                            Фото 3
+                        </div>
+
+                        <div
+                            class="file-name"
+                            id="fileName3"
+                        >
+                            Файл не выбран
+                        </div>
+
+                        <div class="file-input-wrap">
+                            <input
+                                type="file"
+                                id="photo3"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                        </div>
+
+                        <div class="zoom-buttons">
+
+                            <button
+                                onclick="zoomPhoto(2, 1.1)"
+                            >
+                                Приблизить
+                            </button>
+
+                            <button
+                                onclick="zoomPhoto(2, 0.9)"
+                            >
+                                Отдалить
+                            </button>
+
+                        </div>
+
+                        <div class="reset-row">
+
+                            <button
+                                class="reset"
+                                onclick="resetPhoto(2)"
+                                title="Сбросить изменения"
+                                aria-label="Сбросить изменения"
+                            >
+                                Сбросить изменения ↻
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Фото 4 -->
+
+                <div
+                    class="photo-control"
+                    data-index="3"
+                >
+
+                    <div
+                        class="photo-preview empty"
+                        id="preview4"
+                    ></div>
+
+                    <div class="photo-content">
+
+                        <div class="photo-title">
+                            Фото 4
+                        </div>
+
+                        <div
+                            class="file-name"
+                            id="fileName4"
+                        >
+                            Файл не выбран
+                        </div>
+
+                        <div class="file-input-wrap">
+                            <input
+                                type="file"
+                                id="photo4"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                        </div>
+
+                        <div class="zoom-buttons">
+
+                            <button
+                                onclick="zoomPhoto(3, 1.1)"
+                            >
+                                Приблизить
+                            </button>
+
+                            <button
+                                onclick="zoomPhoto(3, 0.9)"
+                            >
+                                Отдалить
+                            </button>
+
+                        </div>
+
+                        <div class="reset-row">
+
+                            <button
+                                class="reset"
+                                onclick="resetPhoto(3)"
+                                title="Сбросить изменения"
+                                aria-label="Сбросить изменения"
+                            >
+                                Сбросить изменения ↻
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Водяной знак -->
+
+        <div class="section">
+
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:bold;font-size:14px;">
+
+                <input
+                    type="checkbox"
+                    id="watermarkToggle"
+                    style="width:18px;height:18px;margin:0;"
+                >
+
+                Водяной знак
+
+            </label>
+
+        </div>
+
+
+        <!-- Экспорт -->
+
+        <button
+            class="export"
+            onclick="exportImage()"
+        >
+            ⬇️ Сохранить JPG
+        </button>
+
+        <button
+            class="share"
+            onclick="shareImage()"
+        >
+            📤 Поделиться / сохранить
+        </button>
+
+        <!-- Настройки -->
+
+        <div class="settings">
+
+            <b>Настройки</b><br>
+
+            Размер: 900 × 600 px<br>
+            Рамка: 4 px<br>
+            Между фото: 4 px<br>
+            Формат: JPG
+
+        </div>
+
+        <div class="info">
+
+            <b>Управление:</b><br>
+
+            • Зажмите фото мышью и двигайте его<br>
+            • На телефоне двигайте фото пальцем<br>
+            • Колесо мыши — приблизить / отдалить<br>
+            • На телефоне используйте жест двумя пальцами<br>
+            • Кнопки «Приблизить» / «Отдалить» работают на всех устройствах
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const W = 900;
+const H = 600;
+
+const BORDER = 4;
+const GAP = 4;
+
+let photoCount = 2;
+let currentTemplate = "2_diagonal";
+
+/* =========================================================
+  ДАННЫЕ ФОТОГРАФИЙ
+========================================================= */
+
+const photos = [
+    createPhoto(),
+    createPhoto(),
+    createPhoto(),
+    createPhoto()
+];
+
+
+function createPhoto() {
+
+    return {
+
+        image: null,
+
+        x: 0,
+        y: 0,
+
+        scale: 1,
+        baseScale: 1,
+
+        fitPending: false,
+
+        fileName: ""
+
+    };
+
+}
+
+
+/* =========================================================
+  ШАБЛОНЫ
+========================================================= */
+
+const templates = {
+
+    1: [
+
+        {
+            id: "1_single",
+            name: "1"
+        }
+
+    ],
+
+
+    2: [
+
+        {
+            id: "2_diagonal",
+            name: "1"
+        },
+
+        {
+            id: "2_vertical",
+            name: "2"
+        },
+
+        {
+            id: "2_horizontal",
+            name: "3"
+        }
+
+    ],
+
+
+    3: [
+
+        {
+            id: "3_vertical",
+            name: "1"
+        },
+
+        {
+            id: "3_diagonal",
+            name: "2"
+        },
+
+        {
+            id: "3_left_right",
+            name: "3"
+        },
+
+        {
+            id: "3_right_left",
+            name: "4"
+        },
+
+        {
+            id: "3_top_bottom",
+            name: "5"
+        },
+
+        {
+            id: "3_bottom_top",
+            name: "6"
+        }
+
+    ],
+
+
+    4: [
+
+        {
+            id: "4_vertical",
+            name: "1"
+        },
+
+        {
+            id: "4_diagonal",
+            name: "2"
+        },
+
+        {
+            id: "4_grid",
+            name: "3"
+        },
+
+        {
+            id: "4_left_right",
+            name: "4"
+        },
+
+        {
+            id: "4_right_left",
+            name: "5"
+        }
+
+    ]
+
+};
+
+
+/* =========================================================
+  ГЕОМЕТРИЯ СКОШЕННОГО ШАБЛОНА
+========================================================= */
+
+const TOP_X = 500;
+const BOTTOM_X = 360;
+
+
+function dividerX(y) {
+
+    const usableHeight =
+        H - BORDER * 2;
+
+    const t =
+        (y - BORDER) /
+        usableHeight;
+
+    return TOP_X +
+        (BOTTOM_X - TOP_X) * t;
+
+}
+
+
+/* =========================================================
+  ПОЛИГОНЫ
+========================================================= */
+
+function polygonBounds(polygon) {
+
+    const xs = polygon.map(p => p.x);
+    const ys = polygon.map(p => p.y);
+
+    return {
+
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys)
+
+    };
+
+}
+
+
+function makeRectangle(x1, y1, x2, y2) {
+
+    return [
+
+        { x: x1, y: y1 },
+        { x: x2, y: y1 },
+        { x: x2, y: y2 },
+        { x: x1, y: y2 }
+
+    ];
+
+}
+
+
+/* =========================================================
+  ПОЛИГОНЫ ДЛЯ ШАБЛОНОВ
+========================================================= */
+
+function getPolygons() {
+
+    const b = BORDER;
+    const g = GAP;
+
+    const innerW = W - b * 2;
+    const innerH = H - b * 2;
+
+
+    /* =====================================================
+       1 ФОТО
+    ===================================================== */
+
+    if (currentTemplate === "1_single") {
+
+        return [
+
+            makeRectangle(
+                0,
+                0,
+                W,
+                H
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       2 ФОТО — СКОШЕННЫЙ
+    ===================================================== */
+
+    if (currentTemplate === "2_diagonal") {
+
+        const halfGap = g / 2;
+
+        return [
+
+            [
+                { x: b, y: b },
+
+                {
+                    x: dividerX(b) - halfGap,
+                    y: b
+                },
+
+                {
+                    x: dividerX(H - b) - halfGap,
+                    y: H - b
+                },
+
+                {
+                    x: b,
+                    y: H - b
+                }
+            ],
+
+            [
+                {
+                    x: dividerX(b) + halfGap,
+                    y: b
+                },
+
+                {
+                    x: W - b,
+                    y: b
+                },
+
+                {
+                    x: W - b,
+                    y: H - b
+                },
+
+                {
+                    x: dividerX(H - b) + halfGap,
+                    y: H - b
+                }
+            ]
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       2 ФОТО — ВЕРТИКАЛЬНЫЙ
+    ===================================================== */
+
+    if (currentTemplate === "2_vertical") {
+
+        const mid =
+            b +
+            (innerW - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                mid,
+                H - b
+            ),
+
+            makeRectangle(
+                mid + g,
+                b,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       2 ФОТО — ГОРИЗОНТАЛЬНЫЙ
+    ===================================================== */
+
+    if (currentTemplate === "2_horizontal") {
+
+        const mid =
+            b +
+            (innerH - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                W - b,
+                mid
+            ),
+
+            makeRectangle(
+                b,
+                mid + g,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       3 ФОТО — ВЕРТИКАЛЬНЫЕ ПОЛОСКИ
+    ===================================================== */
+
+    if (currentTemplate === "3_vertical") {
+
+        const cellW =
+            (innerW - g * 2) / 3;
+
+        const x1 =
+            b + cellW;
+
+        const x2 =
+            b + cellW * 2 + g;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                x1,
+                H - b
+            ),
+
+            makeRectangle(
+                x1 + g,
+                b,
+                x2,
+                H - b
+            ),
+
+            makeRectangle(
+                x2 + g,
+                b,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       3 ФОТО — СКОШЕННЫЕ ПОЛОСКИ
+    ===================================================== */
+
+    /* 3 ФОТО — СКОШЕННЫЙ */
+
+if (currentTemplate === "3_diagonal") {
+
+    const halfGap = g / 2;
+
+    /*
+      То же расположение, что и у вертикального шаблона:
+      3 примерно одинаковые полосы.
+
+      Только границы между ними наклонены.
+    */
+
+    const top1 = 330;
+    const top2 = 630;
+
+    const bottom1 = 270;
+    const bottom2 = 570;
+
+
+    return [
+
+        /* Фото 1 */
+
+        [
+            { x: b, y: b },
+
+            {
+                x: top1 - halfGap,
+                y: b
+            },
+
+            {
+                x: bottom1 - halfGap,
+                y: H - b
+            },
+
+            {
+                x: b,
+                y: H - b
+            }
+        ],
+
+
+        /* Фото 2 */
+
+        [
+            {
+                x: top1 + halfGap,
+                y: b
+            },
+
+            {
+                x: top2 - halfGap,
+                y: b
+            },
+
+            {
+                x: bottom2 - halfGap,
+                y: H - b
+            },
+
+            {
+                x: bottom1 + halfGap,
+                y: H - b
+            }
+        ],
+
+
+        /* Фото 3 */
+
+        [
+            {
+                x: top2 + halfGap,
+                y: b
+            },
+
+            {
+                x: W - b,
+                y: b
+            },
+
+            {
+                x: W - b,
+                y: H - b
+            },
+
+            {
+                x: bottom2 + halfGap,
+                y: H - b
+            }
+        ]
+
+    ];
+
+}
+
+
+    /* =====================================================
+       3 ФОТО — 1 СЛЕВА + 2 СПРАВА
+    ===================================================== */
+
+    if (currentTemplate === "3_left_right") {
+
+        const leftW =
+            innerW * 0.5;
+
+        const x =
+            b + leftW - g / 2;
+
+        const rightX =
+            x + g;
+
+        const midY =
+            b +
+            (innerH - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                x,
+                H - b
+            ),
+
+            makeRectangle(
+                rightX,
+                b,
+                W - b,
+                midY
+            ),
+
+            makeRectangle(
+                rightX,
+                midY + g,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       3 ФОТО — 2 СЛЕВА + 1 СПРАВА
+    ===================================================== */
+
+    if (currentTemplate === "3_right_left") {
+
+        const leftX =
+            b +
+            (innerW - g) / 2;
+
+        const rightX =
+            leftX + g;
+
+        const midY =
+            b +
+            (innerH - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                leftX,
+                midY
+            ),
+
+            makeRectangle(
+                b,
+                midY + g,
+                leftX,
+                H - b
+            ),
+
+            makeRectangle(
+                rightX,
+                b,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       3 ФОТО — 1 СВЕРХУ + 2 СНИЗУ
+    ===================================================== */
+
+    if (currentTemplate === "3_top_bottom") {
+
+        const topH =
+            innerH * 0.5;
+
+        const y =
+            b + topH - g / 2;
+
+        const bottomY =
+            y + g;
+
+        const midX =
+            b +
+            (innerW - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                W - b,
+                y
+            ),
+
+            makeRectangle(
+                b,
+                bottomY,
+                midX,
+                H - b
+            ),
+
+            makeRectangle(
+                midX + g,
+                bottomY,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       3 ФОТО — 2 СВЕРХУ + 1 СНИЗУ
+    ===================================================== */
+
+    if (currentTemplate === "3_bottom_top") {
+
+        const topH =
+            innerH * 0.5;
+
+        const y =
+            b + topH - g / 2;
+
+        const bottomY =
+            y + g;
+
+        const midX =
+            b +
+            (innerW - g) / 2;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                midX,
+                y
+            ),
+
+            makeRectangle(
+                midX + g,
+                b,
+                W - b,
+                y
+            ),
+
+            makeRectangle(
+                b,
+                bottomY,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       4 ФОТО — 4 ВЕРТИКАЛЬНЫЕ ПОЛОСКИ
+    ===================================================== */
+
+    if (currentTemplate === "4_vertical") {
+
+        const cellW =
+            (innerW - g * 3) / 4;
+
+        const result = [];
+
+        for (let i = 0; i < 4; i++) {
+
+            const x =
+                b + i * (cellW + g);
+
+            result.push(
+                makeRectangle(
+                    x,
+                    b,
+                    x + cellW,
+                    H - b
+                )
+            );
+
+        }
+
+        return result;
+
+    }
+
+
+    /* =====================================================
+       4 ФОТО — СКОШЕННЫЕ ПОЛОСКИ
+    ===================================================== */
+
+    if (currentTemplate === "4_diagonal") {
+
+        const halfGap = g / 2;
+
+        /*
+          Четыре полосы.
+
+          Верх:
+          270 / 480 / 690
+
+          Низ:
+          180 / 390 / 600
+        */
+
+        const top1 = 270;
+        const top2 = 480;
+        const top3 = 690;
+
+        const bottom1 = 180;
+        const bottom2 = 390;
+        const bottom3 = 600;
+
+
+        return [
+
+            [
+                { x: b, y: b },
+
+                {
+                    x: top1 - halfGap,
+                    y: b
+                },
+
+                {
+                    x: bottom1 - halfGap,
+                    y: H - b
+                },
+
+                {
+                    x: b,
+                    y: H - b
+                }
+            ],
+
+            [
+                {
+                    x: top1 + halfGap,
+                    y: b
+                },
+
+                {
+                    x: top2 - halfGap,
+                    y: b
+                },
+
+                {
+                    x: bottom2 - halfGap,
+                    y: H - b
+                },
+
+                {
+                    x: bottom1 + halfGap,
+                    y: H - b
+                }
+            ],
+
+            [
+                {
+                    x: top2 + halfGap,
+                    y: b
+                },
+
+                {
+                    x: top3 - halfGap,
+                    y: b
+                },
+
+                {
+                    x: bottom3 - halfGap,
+                    y: H - b
+                },
+
+                {
+                    x: bottom2 + halfGap,
+                    y: H - b
+                }
+            ],
+
+            [
+                {
+                    x: top3 + halfGap,
+                    y: b
+                },
+
+                {
+                    x: W - b,
+                    y: b
+                },
+
+                {
+                    x: W - b,
+                    y: H - b
+                },
+
+                {
+                    x: bottom3 + halfGap,
+                    y: H - b
+                }
+            ]
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       4 ФОТО — ПЛИТКА 2 × 2
+    ===================================================== */
+
+    if (currentTemplate === "4_grid") {
+
+        const halfW =
+            (innerW - g) / 2;
+
+        const halfH =
+            (innerH - g) / 2;
+
+        const x2 =
+            b + halfW + g;
+
+        const y2 =
+            b + halfH + g;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                b + halfW,
+                b + halfH
+            ),
+
+            makeRectangle(
+                x2,
+                b,
+                W - b,
+                b + halfH
+            ),
+
+            makeRectangle(
+                b,
+                y2,
+                b + halfW,
+                H - b
+            ),
+
+            makeRectangle(
+                x2,
+                y2,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       4 ФОТО — 1 СЛЕВА + 3 СПРАВА
+    ===================================================== */
+
+    if (currentTemplate === "4_left_right") {
+
+        const leftW =
+            innerW * 0.5;
+
+        const x =
+            b + leftW - g / 2;
+
+        const rightX =
+            x + g;
+
+        const cellH =
+            (innerH - g * 2) / 3;
+
+        const y1 =
+            b + cellH;
+
+        const y2 =
+            b + cellH * 2 + g;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                x,
+                H - b
+            ),
+
+            makeRectangle(
+                rightX,
+                b,
+                W - b,
+                y1
+            ),
+
+            makeRectangle(
+                rightX,
+                y1 + g,
+                W - b,
+                y2
+            ),
+
+            makeRectangle(
+                rightX,
+                y2 + g,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    /* =====================================================
+       4 ФОТО — 3 СЛЕВА + 1 СПРАВА
+    ===================================================== */
+
+    if (currentTemplate === "4_right_left") {
+
+        const leftX =
+            b +
+            (innerW - g) / 2;
+
+        const rightX =
+            leftX + g;
+
+        const cellH =
+            (innerH - g * 2) / 3;
+
+        const y1 =
+            b + cellH;
+
+        const y2 =
+            b + cellH * 2 + g;
+
+        return [
+
+            makeRectangle(
+                b,
+                b,
+                leftX,
+                y1
+            ),
+
+            makeRectangle(
+                b,
+                y1 + g,
+                leftX,
+                y2
+            ),
+
+            makeRectangle(
+                b,
+                y2 + g,
+                leftX,
+                H - b
+            ),
+
+            makeRectangle(
+                rightX,
+                b,
+                W - b,
+                H - b
+            )
+
+        ];
+
+    }
+
+
+    return [];
+
+}
+
+
+/* =========================================================
+  ОБЛАСТЬ ДЛЯ АВТОПОДГОНКИ
+========================================================= */
+
+function getFallbackPolygon() {
+
+    return makeRectangle(
+        BORDER,
+        BORDER,
+        W - BORDER,
+        H - BORDER
+    );
+
+}
+
+
+/* =========================================================
+  ПРЕВЬЮ ФОТО
+========================================================= */
+
+function updatePhotoPreview(index) {
+
+    const preview =
+        document.getElementById(
+            "preview" + (index + 1)
+        );
+
+    const fileName =
+        document.getElementById(
+            "fileName" + (index + 1)
+        );
+
+    const photo =
+        photos[index];
+
+    if (!preview)
+        return;
+
+
+    preview.innerHTML = "";
+
+    if (photo.image) {
+
+        preview.classList.remove("empty");
+
+        const img =
+            document.createElement("img");
+
+        img.src =
+            photo.image.src;
+
+        img.alt =
+            "Фото " + (index + 1);
+
+        preview.appendChild(img);
+
+        if (fileName) {
+
+            fileName.textContent =
+                photo.fileName ||
+                "Изображение";
+
+        }
+
+    } else {
+
+        preview.classList.add("empty");
+
+        if (fileName) {
+            fileName.textContent =
+                "Файл не выбран";
+        }
+
+    }
+
+}
+
+
+/* =========================================================
+  ПОКАЗ / СКРЫТИЕ КАРТОЧЕК
+========================================================= */
+
+function updatePhotoControls() {
+
+    document
+        .querySelectorAll(".photo-control")
+        .forEach(function(card) {
+
+            const index =
+                Number(
+                    card.dataset.index
+                );
+
+            if (index < photoCount) {
+
+                card.style.display =
+                    "grid";
+
+            } else {
+
+                card.style.display =
+                    "none";
+
+            }
+
+        });
+
+
+    for (let i = 0; i < 4; i++) {
+        updatePhotoPreview(i);
+    }
+
+}
+
+
+/* =========================================================
+  ВЫБОР КОЛИЧЕСТВА ФОТО
+========================================================= */
+
+function setPhotoCount(count) {
+
+    photoCount = count;
+
+
+    document
+        .querySelectorAll(
+            "#count1, #count2, #count3, #count4"
+        )
+        .forEach(btn =>
+            btn.classList.remove("active")
+        );
+
+
+    document
+        .getElementById(
+            "count" + count
+        )
+        .classList.add("active");
+
+
+    const templateList =
+        templates[count];
+
+    const container =
+        document.getElementById(
+            "templateButtons"
+        );
+
+    container.innerHTML = "";
+
+
+    templateList.forEach(template => {
+
+        const button =
+            document.createElement("button");
+
+        button.textContent =
+            template.name;
+
+        button.onclick =
+            function() {
+
+                selectTemplate(
+                    template.id
+                );
+
+            };
+
+
+        if (
+            template.id === currentTemplate
+        ) {
+
+            button.classList.add("active");
+
+        }
+
+        container.appendChild(button);
+
+    });
+
+
+    document
+        .getElementById(
+            "templateSection"
+        )
+        .classList.add("visible");
+
+
+    updatePhotoControls();
+
+
+    const exists =
+        templateList.some(
+            t => t.id === currentTemplate
+        );
+
+
+    if (!exists) {
+
+        selectTemplate(
+            templateList[0].id
+        );
+
+    } else {
+
+        draw();
+
+    }
+
+}
+
+
+/* =========================================================
+  ВЫБОР ШАБЛОНА
+========================================================= */
+
+function selectTemplate(id) {
+
+    currentTemplate = id;
+
+
+    const list =
+        templates[photoCount];
+
+    const container =
+        document.getElementById(
+            "templateButtons"
+        );
+
+    container.innerHTML = "";
+
+
+    list.forEach(template => {
+
+        const button =
+            document.createElement("button");
+
+        button.textContent =
+            template.name;
+
+        button.onclick =
+            function() {
+
+                selectTemplate(
+                    template.id
+                );
+
+            };
+
+
+        if (
+            template.id === currentTemplate
+        ) {
+
+            button.classList.add("active");
+
+        }
+
+        container.appendChild(button);
+
+    });
+
+
+    const polygons =
+        getPolygons();
+
+
+    for (
+        let i = 0;
+        i < photoCount;
+        i++
+    ) {
+
+        if (
+            photos[i].image &&
+            photos[i].fitPending &&
+            polygons[i]
+        ) {
+
+            fitPhotoToPolygon(
+                i,
+                polygons[i]
+            );
+
+            photos[i].fitPending =
+                false;
+
+        }
+
+    }
+
+
+    draw();
+
+}
+
+
+/* =========================================================
+  ПОДГОНКА ФОТО
+========================================================= */
+
+function fitPhotoToPolygon(
+    index,
+    polygon
+) {
+
+    const photo =
+        photos[index];
+
+    if (
+        !photo.image ||
+        !polygon
+    ) {
+        return;
+    }
+
+
+    const bounds =
+        polygonBounds(polygon);
+
+
+    const areaW =
+        bounds.maxX -
+        bounds.minX;
+
+    const areaH =
+        bounds.maxY -
+        bounds.minY;
+
+
+    const scaleX =
+        areaW /
+        photo.image.width;
+
+    const scaleY =
+        areaH /
+        photo.image.height;
+
+
+    const scale =
+        Math.max(
+            scaleX,
+            scaleY
+        );
+
+
+    photo.baseScale =
+        scale;
+
+    photo.scale =
+        scale;
+
+
+    photo.x =
+        (bounds.minX +
+        bounds.maxX) / 2 -
+        photo.image.width *
+        scale / 2;
+
+
+    photo.y =
+        (bounds.minY +
+        bounds.maxY) / 2 -
+        photo.image.height *
+        scale / 2;
+
+}
+
+
+
+function protectPhotoInsidePolygon(index, polygon) {
+
+    const photo = photos[index];
+
+    if (!photo.image || !polygon) {
+        return;
+    }
+
+
+    /*
+      Размер фотографии после масштабирования
+    */
+
+    const imageW =
+        photo.image.width *
+        photo.scale;
+
+    const imageH =
+        photo.image.height *
+        photo.scale;
+
+
+    /*
+      Проверяем, чтобы фотография полностью
+      закрывала область полигона.
+
+      Для этого берём несколько контрольных
+      точек по периметру полигона.
+    */
+
+    const points = [];
+
+
+    polygon.forEach(function(p) {
+
+        points.push({
+            x: p.x,
+            y: p.y
+        });
+
+    });
+
+
+    /*
+      Дополнительные точки по сторонам.
+      Это особенно важно для скошенных шаблонов.
+    */
+
+    for (let i = 0; i < polygon.length; i++) {
+
+        const a = polygon[i];
+
+        const b =
+            polygon[
+                (i + 1) %
+                polygon.length
+            ];
+
+
+        points.push({
+
+            x:
+                (a.x + b.x) / 2,
+
+            y:
+                (a.y + b.y) / 2
+
+        });
+
+    }
+
+
+    /*
+      Сначала проверяем горизонтальные границы.
+    */
+
+    let minPhotoX =
+        Infinity;
+
+    let maxPhotoX =
+        -Infinity;
+
+    let minPhotoY =
+        Infinity;
+
+    let maxPhotoY =
+        -Infinity;
+
+
+    points.forEach(function(point) {
+
+        minPhotoX =
+            Math.min(
+                minPhotoX,
+                point.x
+            );
+
+        maxPhotoX =
+            Math.max(
+                maxPhotoX,
+                point.x
+            );
+
+        minPhotoY =
+            Math.min(
+                minPhotoY,
+                point.y
+            );
+
+        maxPhotoY =
+            Math.max(
+                maxPhotoY,
+                point.y
+            );
+
+    });
+
+
+    /*
+      Не даём фотографии уйти слишком далеко
+      вправо или влево.
+    */
+
+    if (
+        photo.x >
+        minPhotoX
+    ) {
+
+        photo.x =
+            minPhotoX;
+
+    }
+
+
+    if (
+        photo.x + imageW <
+        maxPhotoX
+    ) {
+
+        photo.x =
+            maxPhotoX -
+            imageW;
+
+    }
+
+
+    /*
+      Не даём фотографии уйти слишком
+      высоко или низко.
+    */
+
+    if (
+        photo.y >
+        minPhotoY
+    ) {
+
+        photo.y =
+            minPhotoY;
+
+    }
+
+
+    if (
+        photo.y + imageH <
+        maxPhotoY
+    ) {
+
+        photo.y =
+            maxPhotoY -
+            imageH;
+
+    }
+
+}
+
+
+/* =========================================================
+  ЗАГРУЗКА ФОТО
+========================================================= */
+
+function loadPhoto(file, index) {
+
+    if (!file)
+        return;
+
+
+    const reader =
+        new FileReader();
+
+
+    reader.onload =
+        function(e) {
+
+            const img =
+                new Image();
+
+
+            img.onload =
+                function() {
+
+                    photos[index].image =
+                        img;
+
+                    photos[index].fileName =
+                        file.name;
+
+
+                    const polygons =
+                        getPolygons();
+
+
+                    if (polygons[index]) {
+
+                        fitPhotoToPolygon(
+                            index,
+                            polygons[index]
+                        );
+
+                        photos[index].fitPending =
+                            false;
+
+                    } else {
+
+                        fitPhotoToPolygon(
+                            index,
+                            getFallbackPolygon()
+                        );
+
+                        photos[index].fitPending =
+                            true;
+
+                    }
+
+
+                    updatePhotoPreview(
+                        index
+                    );
+
+                    draw();
+
+                };
+
+
+            img.src =
+                e.target.result;
+
+        };
+
+
+    reader.readAsDataURL(file);
+
+}
+
+
+for (let i = 0; i < 4; i++) {
+
+    document
+        .getElementById(
+            "photo" + (i + 1)
+        )
+        .addEventListener(
+            "change",
+            function() {
+
+                loadPhoto(
+                    this.files[0],
+                    i
+                );
+
+            }
+        );
+
+}
+
+
+/* =========================================================
+  ОТРИСОВКА ФОТО
+========================================================= */
+
+function drawPhoto(
+    index,
+    polygon
+) {
+
+    const photo =
+        photos[index];
+
+
+    if (!polygon)
+        return;
+
+
+    if (!photo.image) {
+
+        ctx.save();
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            polygon[0].x,
+            polygon[0].y
+        );
+
+
+        for (
+            let i = 1;
+            i < polygon.length;
+            i++
+        ) {
+
+            ctx.lineTo(
+                polygon[i].x,
+                polygon[i].y
+            );
+
+        }
+
+
+        ctx.closePath();
+
+        ctx.fillStyle =
+            "#f3f3f3";
+
+        ctx.fill();
+
+        ctx.restore();
+
+        return;
+
+    }
+
+
+    ctx.save();
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        polygon[0].x,
+        polygon[0].y
+    );
+
+
+    for (
+        let i = 1;
+        i < polygon.length;
+        i++
+    ) {
+
+        ctx.lineTo(
+            polygon[i].x,
+            polygon[i].y
+        );
+
+    }
+
+
+    ctx.closePath();
+
+    ctx.clip();
+
+
+    ctx.drawImage(
+
+        photo.image,
+
+        photo.x,
+        photo.y,
+
+        photo.image.width *
+            photo.scale,
+
+        photo.image.height *
+            photo.scale
+
+    );
+
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+  ВОДЯНОЙ ЗНАК
+========================================================= */
+
+const watermarkImage = new Image();
+
+watermarkImage.src =
+    "data:image/png;base64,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";
+
+
+function drawWatermark() {
+
+    const toggle =
+        document.getElementById("watermarkToggle");
+
+
+    if (
+        !toggle ||
+        !toggle.checked ||
+        !watermarkImage.complete
+    ) {
+        return;
+    }
+
+
+    /*
+      Один логотип на всё итоговое изображение.
+      Не на каждую ячейку коллажа.
+
+      Положение:
+      нижняя часть изображения,
+      строго по центру холста.
+    */
+
+    const targetWidth =
+        405;
+
+    const ratio =
+        watermarkImage.height /
+        watermarkImage.width;
+
+    const targetHeight =
+        targetWidth * ratio;
+
+    const x =
+        (W - targetWidth) / 2;
+
+    const bottomOffset =
+        45;
+
+    const y =
+        H -
+        BORDER -
+        bottomOffset -
+        targetHeight;
+
+
+    ctx.save();
+
+    ctx.globalAlpha =
+        0.58;
+
+    ctx.drawImage(
+        watermarkImage,
+        x,
+        y,
+        targetWidth,
+        targetHeight
+    );
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+  ОСНОВНАЯ ОТРИСОВКА
+========================================================= */
+
+function draw() {
+
+    ctx.clearRect(
+        0,
+        0,
+        W,
+        H
+    );
+
+
+    ctx.fillStyle =
+        "#ffffff";
+
+    ctx.fillRect(
+        0,
+        0,
+        W,
+        H
+    );
+
+
+    const polygons =
+        getPolygons();
+
+
+    for (
+        let i = 0;
+        i < photoCount;
+        i++
+    ) {
+
+        drawPhoto(
+            i,
+            polygons[i]
+        );
+
+    }
+
+
+    /* Внешняя рамка */
+
+    if (currentTemplate !== "1_single") {
+
+        ctx.fillStyle =
+            "#ffffff";
+
+
+        ctx.fillRect(
+            0,
+            0,
+            W,
+            BORDER
+        );
+
+        ctx.fillRect(
+            0,
+            H - BORDER,
+            W,
+            BORDER
+        );
+
+        ctx.fillRect(
+            0,
+            0,
+            BORDER,
+            H
+        );
+
+        ctx.fillRect(
+            W - BORDER,
+            0,
+            BORDER,
+            H
+        );
+
+    }
+
+
+    drawGaps();
+
+    drawWatermark();
+
+}
+
+
+/* =========================================================
+  ПРОМЕЖУТКИ
+========================================================= */
+
+function drawGaps() {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "#ffffff";
+
+
+    /* 2 — СКОШЕННЫЙ */
+
+    if (
+        currentTemplate ===
+        "2_diagonal"
+    ) {
+
+        const half =
+            GAP / 2;
+
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            dividerX(BORDER) - half,
+            BORDER
+        );
+
+        ctx.lineTo(
+            dividerX(H - BORDER) - half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            dividerX(H - BORDER) + half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            dividerX(BORDER) + half,
+            BORDER
+        );
+
+        ctx.closePath();
+
+        ctx.fill();
+
+    }
+
+
+    /* 3 — СКОШЕННЫЙ */
+
+if (
+    currentTemplate ===
+    "3_diagonal"
+) {
+
+    const half =
+        GAP / 2;
+
+    const top1 = 330;
+    const top2 = 630;
+
+    const bottom1 = 270;
+    const bottom2 = 570;
+
+
+    /* Первая граница */
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        top1 - half,
+        BORDER
+    );
+
+    ctx.lineTo(
+        bottom1 - half,
+        H - BORDER
+    );
+
+    ctx.lineTo(
+        bottom1 + half,
+        H - BORDER
+    );
+
+    ctx.lineTo(
+        top1 + half,
+        BORDER
+    );
+
+    ctx.closePath();
+
+    ctx.fill();
+
+
+    /* Вторая граница */
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        top2 - half,
+        BORDER
+    );
+
+    ctx.lineTo(
+        bottom2 - half,
+        H - BORDER
+    );
+
+    ctx.lineTo(
+        bottom2 + half,
+        H - BORDER
+    );
+
+    ctx.lineTo(
+        top2 + half,
+        BORDER
+    );
+
+    ctx.closePath();
+
+    ctx.fill();
+
+}
+
+
+    /* =====================================================
+       4 — СКОШЕННЫЙ
+    ===================================================== */
+
+    if (
+        currentTemplate ===
+        "4_diagonal"
+    ) {
+
+        const half =
+            GAP / 2;
+
+
+        const top1 = 270;
+        const top2 = 480;
+        const top3 = 690;
+
+        const bottom1 = 180;
+        const bottom2 = 390;
+        const bottom3 = 600;
+
+
+        /* Первая граница */
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            top1 - half,
+            BORDER
+        );
+
+        ctx.lineTo(
+            bottom1 - half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            bottom1 + half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            top1 + half,
+            BORDER
+        );
+
+        ctx.closePath();
+
+        ctx.fill();
+
+
+        /* Вторая граница */
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            top2 - half,
+            BORDER
+        );
+
+        ctx.lineTo(
+            bottom2 - half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            bottom2 + half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            top2 + half,
+            BORDER
+        );
+
+        ctx.closePath();
+
+        ctx.fill();
+
+
+        /* Третья граница */
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            top3 - half,
+            BORDER
+        );
+
+        ctx.lineTo(
+            bottom3 - half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            bottom3 + half,
+            H - BORDER
+        );
+
+        ctx.lineTo(
+            top3 + half,
+            BORDER
+        );
+
+        ctx.closePath();
+
+        ctx.fill();
+
+    }
+
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+  ZOOM КНОПКАМИ
+========================================================= */
+
+function zoomPhoto(
+    index,
+    factor
+) {
+
+    const photo =
+        photos[index];
+
+
+    if (!photo.image)
+        return;
+
+
+    const oldScale =
+        photo.scale;
+
+
+    let newScale =
+        photo.scale *
+        factor;
+
+
+    const minScale =
+        photo.baseScale *
+        0.5;
+
+    const maxScale =
+        photo.baseScale *
+        5;
+
+
+    newScale =
+        Math.max(
+            minScale,
+            Math.min(
+                maxScale,
+                newScale
+            )
+        );
+
+
+    const centerX =
+        photo.x +
+        photo.image.width *
+        oldScale / 2;
+
+    const centerY =
+        photo.y +
+        photo.image.height *
+        oldScale / 2;
+
+
+    photo.scale =
+        newScale;
+
+
+    photo.x =
+        centerX -
+        photo.image.width *
+        newScale / 2;
+
+    photo.y =
+        centerY -
+        photo.image.height *
+        newScale / 2;
+
+
+    draw();
+
+}
+
+
+/* =========================================================
+  СБРОС
+========================================================= */
+
+function resetPhoto(index) {
+
+    const polygons =
+        getPolygons();
+
+
+    if (!photos[index].image)
+        return;
+
+
+    if (polygons[index]) {
+
+        fitPhotoToPolygon(
+            index,
+            polygons[index]
+        );
+
+        photos[index].fitPending =
+            false;
+
+    } else {
+
+        fitPhotoToPolygon(
+            index,
+            getFallbackPolygon()
+        );
+
+        photos[index].fitPending =
+            true;
+
+    }
+
+
+    draw();
+
+}
+
+
+/* =========================================================
+  МЫШЬ
+========================================================= */
+
+function getMousePosition(e) {
+
+    const rect =
+        canvas.getBoundingClientRect();
+
+
+    const scaleX =
+        W / rect.width;
+
+    const scaleY =
+        H / rect.height;
+
+
+    return {
+
+        x:
+            (e.clientX - rect.left) *
+            scaleX,
+
+        y:
+            (e.clientY - rect.top) *
+            scaleY
+
+    };
+
+}
+
+
+function pointInPolygon(
+    point,
+    polygon
+) {
+
+    let inside = false;
+
+
+    for (
+        let i = 0,
+            j = polygon.length - 1;
+
+        i < polygon.length;
+
+        j = i++
+    ) {
+
+        const xi =
+            polygon[i].x;
+
+        const yi =
+            polygon[i].y;
+
+        const xj =
+            polygon[j].x;
+
+        const yj =
+            polygon[j].y;
+
+
+        const intersect =
+            ((yi > point.y) !==
+                (yj > point.y))
+            &&
+            (
+                point.x <
+                (xj - xi) *
+                (point.y - yi) /
+                (yj - yi) +
+                xi
+            );
+
+
+        if (intersect)
+            inside = !inside;
+
+    }
+
+
+    return inside;
+
+}
+
+
+function getPhotoAtPoint(
+    point
+) {
+
+    const polygons =
+        getPolygons();
+
+
+    for (
+        let i = photoCount - 1;
+        i >= 0;
+        i--
+    ) {
+
+        if (
+            polygons[i] &&
+            pointInPolygon(
+                point,
+                polygons[i]
+            )
+        ) {
+
+            return i;
+
+        }
+
+    }
+
+
+    return -1;
+
+}
+
+
+/* =========================================================
+  ПЕРЕТАСКИВАНИЕ МЫШЬЮ
+========================================================= */
+
+let dragging = false;
+
+let dragPhoto = -1;
+
+let lastMouse = {
+    x: 0,
+    y: 0
+};
+
+
+canvas.addEventListener(
+    "mousedown",
+    function(e) {
+
+        const point =
+            getMousePosition(e);
+
+
+        const index =
+            getPhotoAtPoint(point);
+
+
+        if (index === -1)
+            return;
+
+
+        if (!photos[index].image)
+            return;
+
+
+        dragging = true;
+
+        dragPhoto =
+            index;
+
+        lastMouse =
+            point;
+
+
+        canvas.classList.add(
+            "dragging"
+        );
+
+    }
+);
+
+
+canvas.addEventListener(
+    "mousemove",
+    function(e) {
+
+        if (!dragging)
+            return;
+
+
+        const point =
+            getMousePosition(e);
+
+
+        const dx =
+            point.x -
+            lastMouse.x;
+
+        const dy =
+            point.y -
+            lastMouse.y;
+
+
+        photos[dragPhoto].x +=
+            dx;
+
+        photos[dragPhoto].y +=
+            dy;
+
+
+        const polygons =
+            getPolygons();
+
+        protectPhotoInsidePolygon(
+            dragPhoto,
+            polygons[dragPhoto]
+);
+
+
+
+        lastMouse =
+            point;
+
+
+        draw();
+
+    }
+);
+
+
+window.addEventListener(
+    "mouseup",
+    stopDragging
+);
+
+
+function stopDragging() {
+
+    dragging = false;
+
+    dragPhoto = -1;
+
+    canvas.classList.remove(
+        "dragging"
+    );
+
+}
+
+
+/* =========================================================
+  КОЛЕСО МЫШИ
+========================================================= */
+
+canvas.addEventListener(
+    "wheel",
+    function(e) {
+
+        e.preventDefault();
+
+
+        const point =
+            getMousePosition(e);
+
+
+        const index =
+            getPhotoAtPoint(point);
+
+
+        if (index === -1)
+            return;
+
+
+        const photo =
+            photos[index];
+
+
+        if (!photo.image)
+            return;
+
+
+        const oldScale =
+            photo.scale;
+
+
+        let newScale =
+            oldScale *
+            (
+                e.deltaY < 0
+                    ? 1.05
+                    : 0.95
+            );
+
+
+        const minScale =
+            photo.baseScale *
+            0.5;
+
+        const maxScale =
+            photo.baseScale *
+            5;
+
+
+        newScale =
+            Math.max(
+                minScale,
+                Math.min(
+                    maxScale,
+                    newScale
+                )
+            );
+
+
+        const imageX =
+            (point.x - photo.x) /
+            oldScale;
+
+        const imageY =
+            (point.y - photo.y) /
+            oldScale;
+
+
+        photo.scale =
+            newScale;
+
+
+        photo.x =
+            point.x -
+            imageX *
+            newScale;
+
+        photo.y =
+            point.y -
+            imageY *
+            newScale;
+
+
+        draw();
+
+    },
+    {
+        passive: false
+    }
+);
+
+
+/* =========================================================
+  TOUCH — ТЕЛЕФОН / ПЛАНШЕТ
+========================================================= */
+
+let touchPhoto = -1;
+
+let touchStart = null;
+
+let pinchStartDistance = null;
+
+let pinchStartScale = null;
+
+
+function getTouchPoint(
+    touch
+) {
+
+    const rect =
+        canvas.getBoundingClientRect();
+
+
+    return {
+
+        x:
+            (touch.clientX -
+                rect.left) *
+            W / rect.width,
+
+        y:
+            (touch.clientY -
+                rect.top) *
+            H / rect.height
+
+    };
+
+}
+
+
+function getDistance(
+    a,
+    b
+) {
+
+    const dx =
+        a.clientX -
+        b.clientX;
+
+    const dy =
+        a.clientY -
+        b.clientY;
+
+
+    return Math.sqrt(
+        dx * dx +
+        dy * dy
+    );
+
+}
+
+
+canvas.addEventListener(
+    "touchstart",
+    function(e) {
+
+        e.preventDefault();
+
+
+        if (
+            e.touches.length === 1
+        ) {
+
+            const point =
+                getTouchPoint(
+                    e.touches[0]
+                );
+
+
+            const index =
+                getPhotoAtPoint(
+                    point
+                );
+
+
+            if (
+                index === -1 ||
+                !photos[index].image
+            ) {
+
+                return;
+
+            }
+
+
+            touchPhoto =
+                index;
+
+
+            touchStart = {
+
+                x: point.x,
+                y: point.y,
+
+                photoX:
+                    photos[index].x,
+
+                photoY:
+                    photos[index].y
+
+            };
+
+        }
+
+
+        /* Два пальца */
+
+        if (
+            e.touches.length === 2 &&
+            touchPhoto !== -1
+        ) {
+
+            pinchStartDistance =
+                getDistance(
+                    e.touches[0],
+                    e.touches[1]
+                );
+
+
+            pinchStartScale =
+                photos[touchPhoto].scale;
+
+        }
+
+    },
+    {
+        passive: false
+    }
+);
+
+
+canvas.addEventListener(
+    "touchmove",
+    function(e) {
+
+        e.preventDefault();
+
+
+        if (
+            touchPhoto === -1
+        )
+            return;
+
+
+        const photo =
+            photos[touchPhoto];
+
+
+        /* Один палец */
+
+        if (
+            e.touches.length === 1 &&
+            touchStart
+        ) {
+
+            const point =
+                getTouchPoint(
+                    e.touches[0]
+                );
+
+
+            photo.x =
+                touchStart.photoX +
+                (
+                    point.x -
+                    touchStart.x
+                );
+
+
+            photo.y =
+                touchStart.photoY +
+                (
+                    point.y -
+                    touchStart.y
+                );
+
+
+
+            const polygons =
+                getPolygons();
+
+            protectPhotoInsidePolygon(
+                touchPhoto,
+                polygons[touchPhoto]
+);
+
+
+
+            draw();
+
+        }
+
+
+        /* Два пальца */
+
+        if (
+            e.touches.length === 2 &&
+            pinchStartDistance
+        ) {
+
+            const distance =
+                getDistance(
+                    e.touches[0],
+                    e.touches[1]
+                );
+
+
+            const factor =
+                distance /
+                pinchStartDistance;
+
+
+            let newScale =
+                pinchStartScale *
+                factor;
+
+
+            const minScale =
+                photo.baseScale *
+                0.5;
+
+            const maxScale =
+                photo.baseScale *
+                5;
+
+
+            newScale =
+                Math.max(
+                    minScale,
+                    Math.min(
+                        maxScale,
+                        newScale
+                    )
+                );
+
+
+            photo.scale =
+                newScale;
+
+
+            draw();
+
+        }
+
+    },
+    {
+        passive: false
+    }
+);
+
+
+canvas.addEventListener(
+    "touchend",
+    function(e) {
+
+        if (
+            e.touches.length === 0
+        ) {
+
+            touchPhoto = -1;
+
+            touchStart = null;
+
+            pinchStartDistance =
+                null;
+
+            pinchStartScale =
+                null;
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+  СОЗДАНИЕ JPG
+========================================================= */
+
+function createJpgBlob() {
+
+    return new Promise(
+        function(resolve) {
+
+            canvas.toBlob(
+                function(blob) {
+
+                    resolve(blob);
+
+                },
+                "image/jpeg",
+                0.95
+            );
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+  СКАЧИВАНИЕ JPG
+========================================================= */
+
+async function exportImage() {
+
+    const blob =
+        await createJpgBlob();
+
+
+    if (!blob) {
+
+        alert(
+            "Не удалось создать изображение."
+        );
+
+        return;
+
+    }
+
+
+    const url =
+        URL.createObjectURL(blob);
+
+
+    const link =
+        document.createElement("a");
+
+
+    link.href =
+        url;
+
+
+    link.download =
+        "collage_900x600.jpg";
+
+
+    document.body.appendChild(
+        link
+    );
+
+
+    link.click();
+
+
+    document.body.removeChild(
+        link
+    );
+
+
+    setTimeout(
+        function() {
+
+            URL.revokeObjectURL(
+                url
+            );
+
+        },
+        1000
+    );
+
+}
+
+
+/* =========================================================
+  ПОДЕЛИТЬСЯ / СОХРАНИТЬ НА ТЕЛЕФОНЕ
+========================================================= */
+
+async function shareImage() {
+
+    const blob =
+        await createJpgBlob();
+
+
+    if (!blob) {
+
+        alert(
+            "Не удалось создать изображение."
+        );
+
+        return;
+
+    }
+
+
+    const file =
+        new File(
+            [blob],
+            "collage_900x600.jpg",
+            {
+                type: "image/jpeg"
+            }
+        );
+
+
+    if (
+        navigator.share &&
+        (
+            !navigator.canShare ||
+            navigator.canShare({
+                files: [file]
+            })
+        )
+    ) {
+
+        try {
+
+            await navigator.share({
+
+                files: [file],
+
+                title:
+                    "Коллаж 900×600"
+
+            });
+
+            return;
+
+        } catch (error) {
+
+            if (
+                error.name ===
+                "AbortError"
+            ) {
+
+                return;
+
+            }
+
+        }
+
+    }
+
+
+    exportImage();
+
+}
+
+
+/* =========================================================
+  СТАРТ
+========================================================= */
+
+setPhotoCount(2);
+
+draw();
+
+</script>
+
+</body>
+</html>
