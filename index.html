@@ -914,7 +914,7 @@ button.active {
 <div id="exportPreview" class="export-preview" role="dialog" aria-modal="true" aria-label="Готовый коллаж">
   <div class="export-preview-panel">
     <strong>Коллаж готов</strong>
-    <p class="export-preview-hint">Если автоматическое скачивание не сработало, нажмите на изображение правой кнопкой мыши и выберите «Сохранить изображение как…».</p>
+    <p class="export-preview-hint">Если кнопка «Скачать JPG» не сработает, нажмите на изображение правой кнопкой мыши и выберите «Сохранить изображение как…».</p>
     <img id="exportPreviewImage" class="export-preview-image" alt="Готовый коллаж">
     <div class="export-preview-actions">
       <a id="exportDownloadLink" href="#" download="collage_900x600.jpg">Скачать JPG</a>
@@ -3865,51 +3865,73 @@ function createJpgBlob() {
   СКАЧИВАНИЕ JPG
 ========================================================= */
 
-let exportPreviewUrl = null;
+let exportPreviewDataUrl = null;
 
 function closeExportPreview() {
     const preview = document.getElementById("exportPreview");
     const image = document.getElementById("exportPreviewImage");
+    const downloadLink = document.getElementById("exportDownloadLink");
 
     preview.classList.remove("visible");
     image.removeAttribute("src");
+    downloadLink.removeAttribute("href");
+    exportPreviewDataUrl = null;
+}
 
-    if (exportPreviewUrl) {
-        URL.revokeObjectURL(exportPreviewUrl);
-        exportPreviewUrl = null;
-    }
+function blobToDataUrl(blob) {
+    return new Promise(function(resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function() {
+            resolve(reader.result);
+        };
+        reader.onerror = function() {
+            reject(reader.error || new Error("Не удалось прочитать JPG"));
+        };
+        reader.readAsDataURL(blob);
+    });
 }
 
 async function exportImage() {
-    const blob = await createJpgBlob();
+    let blob;
+
+    try {
+        blob = await createJpgBlob();
+    } catch (error) {
+        alert("Не удалось создать изображение.");
+        return;
+    }
 
     if (!blob) {
         alert("Не удалось создать изображение.");
         return;
     }
 
-    /*
-      В Telegram Desktop встроенное окно может игнорировать
-      скачивание через ссылку с blob: и атрибутом download.
-      Поэтому на компьютере показываем сам JPG внутри страницы:
-      его можно сохранить через контекстное меню изображения.
-    */
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(
         navigator.userAgent || ""
     );
 
     if (!isMobile) {
-        closeExportPreview();
+        try {
+            closeExportPreview();
 
-        exportPreviewUrl = URL.createObjectURL(blob);
+            /*
+              Используем data: URL вместо blob: URL.
+              Встроенный браузер Telegram Desktop может блокировать
+              переходы и скачивание по blob: ссылкам.
+            */
+            exportPreviewDataUrl = await blobToDataUrl(blob);
 
-        document.getElementById("exportPreviewImage").src =
-            exportPreviewUrl;
+            const image = document.getElementById("exportPreviewImage");
+            const downloadLink = document.getElementById("exportDownloadLink");
 
-        document.getElementById("exportDownloadLink").href =
-            exportPreviewUrl;
+            image.src = exportPreviewDataUrl;
+            downloadLink.href = exportPreviewDataUrl;
+            downloadLink.setAttribute("download", "collage_900x600.jpg");
 
-        document.getElementById("exportPreview").classList.add("visible");
+            document.getElementById("exportPreview").classList.add("visible");
+        } catch (error) {
+            alert("Не удалось подготовить JPG для сохранения.");
+        }
         return;
     }
 
