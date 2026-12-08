@@ -859,6 +859,17 @@ button.active {
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 
+const tgWebApp = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tgWebApp) {
+    try {
+        tgWebApp.ready();
+        tgWebApp.expand();
+    } catch (e) {
+        console.warn("Не удалось инициализировать Telegram WebApp:", e);
+    }
+}
+const redLaunchToken = (new URLSearchParams(window.location.search)).get("red_token") || "";
+
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
@@ -3821,11 +3832,9 @@ async function exportImage() {
     */
     if (tg && tg.platform === "tdesktop") {
 
-        const initData = tg.initData || "";
-
-        if (!initData) {
+        if (!redLaunchToken) {
             alert(
-                "Telegram не передал данные WebApp. " +
+                "Не найден билет запуска RED. " +
                 "Закройте конструктор и откройте его заново через кнопку RED."
             );
             return;
@@ -3842,7 +3851,7 @@ async function exportImage() {
                     method: "POST",
                     headers: {
                         "Content-Type": "image/jpeg",
-                        "X-Telegram-Init-Data": initData
+                        "X-RED-Launch-Token": redLaunchToken
                     },
                     body: blob
                 }
