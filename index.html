@@ -856,6 +856,7 @@ button.active {
 
 </div>
 
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 
 const canvas = document.getElementById("canvas");
@@ -3800,78 +3801,90 @@ function createJpgBlob() {
 
 async function exportImage() {
 
-    /*
-      Telegram Desktop: встроенный WebView может блокировать загрузку
-      локальных Blob/Data URL. Поэтому передаём JPG во внешний браузер
-      через HTTPS URL с данными в hash-фрагменте. Фрагмент не отправляется
-      на сервер GitHub Pages, его обрабатывает только эта страница в Chrome.
-    */
     const tg =
         window.Telegram &&
         window.Telegram.WebApp
             ? window.Telegram.WebApp
             : null;
 
-    if (tg && tg.platform === "tdesktop") {
-
-        try {
-
-            const dataUrl =
-                canvas.toDataURL("image/jpeg", 0.92);
-
-            const base64 =
-                dataUrl.split(",")[1];
-
-            if (!base64) {
-                throw new Error("Не удалось получить JPG.");
-            }
-
-            const targetUrl =
-                window.location.origin +
-                window.location.pathname +
-                window.location.search +
-                "#red-download=" +
-                base64;
-
-            if (typeof tg.openLink === "function") {
-                tg.openLink(targetUrl);
-                return;
-            }
-
-            throw new Error("Telegram не поддерживает открытие внешней ссылки.");
-
-        } catch (error) {
-
-            alert(
-                "Не удалось передать коллаж в браузер. " +
-                "Откройте конструктор в Chrome и сохраните JPG там.\n\n" +
-                error.message
-            );
-
-            return;
-
-        }
-
-    }
-
-    /* Обычная загрузка для Chrome и других браузеров. */
-    const blob =
-        await createJpgBlob();
+    const blob = await createJpgBlob();
 
     if (!blob) {
         alert("Не удалось создать изображение.");
         return;
     }
 
-    const url =
-        URL.createObjectURL(blob);
+    /*
+      В Telegram Desktop передаём JPG локальному RED.
+      RED отправляет файл через Bot API в этот же личный чат.
+      В обычном браузере остаётся стандартное скачивание.
+    */
+    if (tg && tg.platform === "tdesktop") {
 
-    const link =
-        document.createElement("a");
+        const initData = tg.initData || "";
 
+        if (!initData) {
+            alert(
+                "Telegram не передал данные WebApp. " +
+                "Закройте конструктор и откройте его заново через кнопку RED."
+            );
+            return;
+        }
+
+        try {
+            if (typeof tg.MainButton !== "undefined") {
+                tg.MainButton.showProgress();
+            }
+
+            const response = await fetch(
+                "http://127.0.0.1:8765/upload",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "image/jpeg",
+                        "X-Telegram-Init-Data": initData
+                    },
+                    body: blob
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.ok) {
+                throw new Error(
+                    result.error || "RED не смог отправить изображение."
+                );
+            }
+
+            if (tg.showAlert) {
+                tg.showAlert(
+                    "Готово! Коллаж отправлен в этот чат через RED."
+                );
+            } else {
+                alert("Готово! Коллаж отправлен в этот чат через RED.");
+            }
+
+        } catch (error) {
+            alert(
+                "Не удалось передать JPG боту RED.\n\n" +
+                "Проверьте, что RED запущен на этом компьютере, " +
+                "и повторите попытку.\n\n" +
+                error.message
+            );
+        } finally {
+            if (tg && tg.MainButton) {
+                tg.MainButton.hideProgress();
+            }
+        }
+
+        return;
+    }
+
+    /* Обычная загрузка для Chrome и других браузеров. */
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
     link.href = url;
     link.download = "collage_900x600.jpg";
-
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -3879,7 +3892,6 @@ async function exportImage() {
     setTimeout(function() {
         URL.revokeObjectURL(url);
     }, 1500);
-
 }
 
 /* =========================================================
@@ -3958,79 +3970,6 @@ async function shareImage() {
 
 
 /* =========================================================
-  ПОЛУЧЕНИЕ КОЛЛАЖА ИЗ TELEGRAM DESKTOP
-========================================================= */
-
-function downloadImageFromTelegramLink() {
-
-    const prefix = "#red-download=";
-
-    if (window.location.hash.indexOf(prefix) !== 0) {
-        return;
-    }
-
-    const base64 =
-        window.location.hash.substring(prefix.length);
-
-    if (!base64) {
-        return;
-    }
-
-    try {
-
-        const binary =
-            atob(base64);
-
-        const bytes =
-            new Uint8Array(binary.length);
-
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-
-        const blob =
-            new Blob(
-                [bytes],
-                { type: "image/jpeg" }
-            );
-
-        /* Убираем большой фрагмент из адресной строки. */
-        history.replaceState(
-            null,
-            "",
-            window.location.pathname + window.location.search
-        );
-
-        const objectUrl =
-            URL.createObjectURL(blob);
-
-        const link =
-            document.createElement("a");
-
-        link.href = objectUrl;
-        link.download = "collage_900x600.jpg";
-
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        setTimeout(function() {
-            URL.revokeObjectURL(objectUrl);
-        }, 3000);
-
-    } catch (error) {
-
-        alert(
-            "Не удалось автоматически скачать JPG. " +
-            "Попробуйте открыть конструктор в Chrome и повторить сохранение."
-        );
-
-    }
-
-}
-
-
-/* =========================================================
   СТАРТ
 ========================================================= */
 
@@ -4038,8 +3977,6 @@ setPhotoCount(2);
 
 draw();
 
-/* Если Chrome открыл ссылку из Telegram Desktop, скачиваем переданный JPG. */
-downloadImageFromTelegramLink();
 
 </script>
 
