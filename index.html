@@ -859,17 +859,6 @@ button.active {
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 
-const tgWebApp = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-if (tgWebApp) {
-    try {
-        tgWebApp.ready();
-        tgWebApp.expand();
-    } catch (e) {
-        console.warn("Не удалось инициализировать Telegram WebApp:", e);
-    }
-}
-const redLaunchToken = (new URLSearchParams(window.location.search)).get("red_token") || "";
-
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
@@ -3825,67 +3814,38 @@ async function exportImage() {
         return;
     }
 
-    /*
-      В Telegram Desktop передаём JPG локальному RED.
-      RED отправляет файл через Bot API в этот же личный чат.
-      В обычном браузере остаётся стандартное скачивание.
-    */
-    if (tg && tg.platform === "tdesktop") {
+    /* Облачная передача: работает с любого устройства, где открыт Telegram. */
+    if (tg && tg.initData) {
 
-        if (!redLaunchToken) {
-            alert(
-                "Не найден билет запуска RED. " +
-                "Закройте конструктор и откройте его заново через кнопку RED."
-            );
+        const initData = tg.initData;
+        const relayUrl = "__RED_COLLAGE_RELAY_URL__";
+
+        if (!relayUrl || relayUrl.indexOf("https://") !== 0) {
+            alert("Облачный канал передачи коллажей ещё не настроен.");
             return;
         }
 
         try {
-            if (typeof tg.MainButton !== "undefined") {
-                tg.MainButton.showProgress();
-            }
-
-            const response = await fetch(
-                "http://127.0.0.1:8765/upload",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "image/jpeg",
-                        "X-RED-Launch-Token": redLaunchToken
-                    },
-                    body: blob
-                }
-            );
-
+            if (typeof tg.MainButton !== "undefined") tg.MainButton.showProgress();
+            const response = await fetch(relayUrl + "/upload", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "image/jpeg",
+                    "X-Telegram-Init-Data": initData
+                },
+                body: blob
+            });
             const result = await response.json();
-
             if (!response.ok || !result.ok) {
-                throw new Error(
-                    result.error || "RED не смог отправить изображение."
-                );
+                throw new Error(result.error || "Не удалось передать коллаж в RED.");
             }
-
-            if (tg.showAlert) {
-                tg.showAlert(
-                    "Готово! Коллаж отправлен в этот чат через RED."
-                );
-            } else {
-                alert("Готово! Коллаж отправлен в этот чат через RED.");
-            }
-
+            if (tg.showAlert) tg.showAlert("Готово! Коллаж передан RED и скоро появится в этом чате.");
+            else alert("Готово! Коллаж передан RED и скоро появится в этом чате.");
         } catch (error) {
-            alert(
-                "Не удалось передать JPG боту RED.\n\n" +
-                "Проверьте, что RED запущен на этом компьютере, " +
-                "и повторите попытку.\n\n" +
-                error.message
-            );
+            alert("Не удалось передать JPG в RED.\n\n" + error.message);
         } finally {
-            if (tg && tg.MainButton) {
-                tg.MainButton.hideProgress();
-            }
+            if (tg && tg.MainButton) tg.MainButton.hideProgress();
         }
-
         return;
     }
 
