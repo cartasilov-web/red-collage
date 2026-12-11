@@ -827,6 +827,13 @@ button.active {
             📤 Поделиться / сохранить
         </button>
 
+        <!-- Мультизагрузка: отдельный режим, не меняющий четыре существующих шаблона -->
+        <button class="export" id="multiUploadButton" onclick="document.getElementById('multiPhotoInput').click()">
+            МУЛЬТИЗАГРУЗКА (до 10 фото)
+        </button>
+        <input type="file" id="multiPhotoInput" accept="image/jpeg,image/png,image/webp" multiple style="display:none">
+        <div id="multiUploadStatus" class="info" aria-live="polite"></div>
+
         <!-- Настройки -->
 
         <div class="settings">
@@ -3862,6 +3869,135 @@ async function exportImage() {
         URL.revokeObjectURL(url);
     }, 1500);
 }
+
+/* =========================================================
+  МУЛЬТИЗАГРУЗКА ДО 10 ФОТО
+  Каждый файл обрабатывается существующим шаблоном 1_single.
+========================================================= */
+
+function readImageFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Не удалось прочитать файл: " + file.name));
+        reader.onload = () => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error("Не удалось открыть изображение: " + file.name));
+            image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function createBatchId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "batch-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
+
+async function uploadMultiPhoto(blob, initData, batchId, index, count) {
+    const relayUrl = "https://red-collage-relay.red-gagauzia9.workers.dev";
+    const response = await fetch(relayUrl + "/upload", {
+        method: "POST",
+        headers: {
+            "Content-Type": "image/jpeg",
+            "X-Telegram-Init-Data": initData,
+            "X-RED-Batch-Id": batchId,
+            "X-RED-Batch-Index": String(index),
+            "X-RED-Batch-Count": String(count)
+        },
+        body: blob
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || ("Не удалось передать фото №" + (index + 1)));
+}
+
+async function runMultiUpload(fileList) {
+    const files = Array.from(fileList || []);
+    const status = document.getElementById("multiUploadStatus");
+    const button = document.getElementById("multiUploadButton");
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+    if (!files.length) return;
+    if (files.length > 10) {
+        alert("Можно выбрать не больше 10 фотографий за один раз.");
+        return;
+    }
+    if (!tg || !tg.initData) {
+        alert("Откройте конструктор через RED в Telegram, чтобы отправить фотографии.");
+        return;
+    }
+    const invalid = files.find(file => !/^image\/(jpeg|png|webp)$/i.test(file.type));
+    if (invalid) {
+        alert("Поддерживаются JPG, PNG и WebP. Проверьте файл: " + invalid.name);
+        return;
+    }
+
+    const oldCount = photoCount;
+    const oldTemplate = currentTemplate;
+    const oldPhotos = photos.map(photo => ({ ...photo }));
+    const watermarkToggle = document.getElementById("watermarkToggle");
+    const oldWatermark = watermarkToggle ? watermarkToggle.checked : false;
+    const batchId = createBatchId();
+    let completed = 0;
+
+    button.disabled = true;
+    if (tg.MainButton) tg.MainButton.showProgress();
+    status.textContent = "Подготовка фотографий: 0 из " + files.length;
+
+    try {
+        if (!watermarkImage.complete) {
+            await new Promise((resolve, reject) => {
+                watermarkImage.onload = resolve;
+                watermarkImage.onerror = () => reject(new Error("Не удалось загрузить встроенный водяной знак."));
+            });
+        }
+
+        // Временный режим одного фото. Исходные настройки и фотографии будут восстановлены.
+        photoCount = 1;
+        currentTemplate = "1_single";
+        if (watermarkToggle) watermarkToggle.checked = true;
+
+        for (let i = 0; i < files.length; i++) {
+            status.textContent = "Обработка фото " + (i + 1) + " из " + files.length + ": " + files[i].name;
+            const image = await readImageFile(files[i]);
+            photos[0] = createPhoto();
+            photos[0].image = image;
+            photos[0].fileName = files[i].name;
+            const polygons = getPolygons();
+            fitPhotoToPolygon(0, polygons[0] || getFallbackPolygon());
+            photos[0].fitPending = false;
+            draw();
+
+            const blob = await createJpgBlob();
+            if (!blob) throw new Error("Не удалось создать JPG для файла " + files[i].name);
+            await uploadMultiPhoto(blob, tg.initData, batchId, i, files.length);
+            completed++;
+        }
+
+        status.textContent = "Передано в RED: " + completed + " из " + files.length + ". Фотографии появятся в этом чате альбомом.";
+        if (tg.showAlert) tg.showAlert("Все " + completed + " фотографий переданы в RED. Они скоро появятся в этом чате.");
+        else alert("Все фотографии переданы в RED.");
+    } catch (error) {
+        status.textContent = "Передано " + completed + " из " + files.length + ". Ошибка: " + error.message;
+        alert("Мультизагрузка остановлена. Передано " + completed + " из " + files.length + ".\n\n" + error.message);
+    } finally {
+        photoCount = oldCount;
+        currentTemplate = oldTemplate;
+        oldPhotos.forEach((photo, index) => { photos[index] = photo; });
+        if (watermarkToggle) watermarkToggle.checked = oldWatermark;
+        setPhotoCount(oldCount);
+        selectTemplate(oldTemplate);
+        draw();
+        button.disabled = false;
+        if (tg.MainButton) tg.MainButton.hideProgress();
+    }
+}
+
+document.getElementById("multiPhotoInput").addEventListener("change", function() {
+    const selected = this.files;
+    runMultiUpload(selected);
+    this.value = "";
+});
 
 /* =========================================================
   ПОДЕЛИТЬСЯ / СОХРАНИТЬ НА ТЕЛЕФОНЕ
