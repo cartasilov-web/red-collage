@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <title>Конструктор коллажей 900×600</title>
 
@@ -432,6 +433,27 @@ button.active {
         font-size: 11px;
     }
 }
+
+/* Telegram Mini App: use the full available mobile viewport */
+html, body {
+    min-height: 100%;
+    min-height: 100dvh;
+}
+body {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(10px, env(safe-area-inset-left));
+}
+@media (max-width: 600px) {
+    body {
+        min-height: 100dvh;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    .main, .editor, .controls { max-width: 100%; }
+    .canvas-wrap, #canvas { width: 100%; }
+}
+
 </style>
 </head>
 
@@ -827,13 +849,6 @@ button.active {
             📤 Поделиться / сохранить
         </button>
 
-        <!-- Мультизагрузка: отдельный режим, не меняющий четыре существующих шаблона -->
-        <button class="export" id="multiUploadButton" onclick="document.getElementById('multiPhotoInput').click()">
-            МУЛЬТИЗАГРУЗКА (до 10 фото)
-        </button>
-        <input type="file" id="multiPhotoInput" accept="image/jpeg,image/png,image/webp" multiple style="display:none">
-        <div id="multiUploadStatus" class="info" aria-live="polite"></div>
-
         <!-- Настройки -->
 
         <div class="settings">
@@ -863,7 +878,29 @@ button.active {
 
 </div>
 
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+/* Telegram Mini App: expand immediately, with fullscreen API when supported. */
+(function () {
+    function expandTelegramApp() {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        if (!tg) return;
+        try { tg.ready(); } catch (e) {}
+        try { tg.expand(); } catch (e) {}
+        if (typeof tg.requestFullscreen === "function") {
+            try {
+                var result = tg.requestFullscreen();
+                if (result && typeof result.catch === "function") result.catch(function () {});
+            } catch (e) {}
+        }
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", expandTelegramApp, { once: true });
+    } else {
+        expandTelegramApp();
+    }
+    window.addEventListener("load", expandTelegramApp, { once: true });
+})();
+</script>
 <script>
 
 const canvas = document.getElementById("canvas");
@@ -3808,196 +3845,63 @@ function createJpgBlob() {
 
 async function exportImage() {
 
-    const tg =
-        window.Telegram &&
-        window.Telegram.WebApp
-            ? window.Telegram.WebApp
-            : null;
+    const blob =
+        await createJpgBlob();
 
-    const blob = await createJpgBlob();
 
     if (!blob) {
-        alert("Не удалось создать изображение.");
+
+        alert(
+            "Не удалось создать изображение."
+        );
+
         return;
+
     }
 
-    /* Облачная передача: работает с любого устройства, где открыт Telegram. */
-    if (tg && tg.initData) {
 
-        const initData = tg.initData;
-        const relayUrl = "https://red-collage-relay.red-gagauzia9.workers.dev";
+    const url =
+        URL.createObjectURL(blob);
 
-        if (!relayUrl || relayUrl.indexOf("https://") !== 0) {
-            alert("Облачный канал передачи коллажей ещё не настроен.");
-            return;
-        }
 
-        try {
-            if (typeof tg.MainButton !== "undefined") tg.MainButton.showProgress();
-            const response = await fetch(relayUrl + "/upload", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "image/jpeg",
-                    "X-Telegram-Init-Data": initData
-                },
-                body: blob
-            });
-            const result = await response.json();
-            if (!response.ok || !result.ok) {
-                throw new Error(result.error || "Не удалось передать коллаж в RED.");
-            }
-            if (tg.showAlert) tg.showAlert("Готово! Коллаж передан RED и скоро появится в этом чате.");
-            else alert("Готово! Коллаж передан RED и скоро появится в этом чате.");
-        } catch (error) {
-            alert("Не удалось передать JPG в RED.\n\n" + error.message);
-        } finally {
-            if (tg && tg.MainButton) tg.MainButton.hideProgress();
-        }
-        return;
-    }
+    const link =
+        document.createElement("a");
 
-    /* Обычная загрузка для Chrome и других браузеров. */
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "collage_900x600.jpg";
-    document.body.appendChild(link);
+
+    link.href =
+        url;
+
+
+    link.download =
+        "collage_900x600.jpg";
+
+
+    document.body.appendChild(
+        link
+    );
+
+
     link.click();
-    document.body.removeChild(link);
 
-    setTimeout(function() {
-        URL.revokeObjectURL(url);
-    }, 1500);
-}
 
-/* =========================================================
-  МУЛЬТИЗАГРУЗКА ДО 10 ФОТО
-  Каждый файл обрабатывается существующим шаблоном 1_single.
-========================================================= */
+    document.body.removeChild(
+        link
+    );
 
-function readImageFile(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Не удалось прочитать файл: " + file.name));
-        reader.onload = () => {
-            const image = new Image();
-            image.onload = () => resolve(image);
-            image.onerror = () => reject(new Error("Не удалось открыть изображение: " + file.name));
-            image.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-    });
-}
 
-function createBatchId() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
-    return "batch-" + Date.now() + "-" + Math.random().toString(16).slice(2);
-}
+    setTimeout(
+        function() {
 
-async function uploadMultiPhoto(blob, initData, batchId, index, count) {
-    const relayUrl = "https://red-collage-relay.red-gagauzia9.workers.dev";
-    const response = await fetch(relayUrl + "/upload", {
-        method: "POST",
-        headers: {
-            "Content-Type": "image/jpeg",
-            "X-Telegram-Init-Data": initData,
-            "X-RED-Batch-Id": batchId,
-            "X-RED-Batch-Index": String(index),
-            "X-RED-Batch-Count": String(count)
+            URL.revokeObjectURL(
+                url
+            );
+
         },
-        body: blob
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) throw new Error(result.error || ("Не удалось передать фото №" + (index + 1)));
+        1000
+    );
+
 }
 
-async function runMultiUpload(fileList) {
-    const files = Array.from(fileList || []);
-    const status = document.getElementById("multiUploadStatus");
-    const button = document.getElementById("multiUploadButton");
-    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-
-    if (!files.length) return;
-    if (files.length > 10) {
-        alert("Можно выбрать не больше 10 фотографий за один раз.");
-        return;
-    }
-    if (!tg || !tg.initData) {
-        alert("Откройте конструктор через RED в Telegram, чтобы отправить фотографии.");
-        return;
-    }
-    const invalid = files.find(file => !/^image\/(jpeg|png|webp)$/i.test(file.type));
-    if (invalid) {
-        alert("Поддерживаются JPG, PNG и WebP. Проверьте файл: " + invalid.name);
-        return;
-    }
-
-    const oldCount = photoCount;
-    const oldTemplate = currentTemplate;
-    const oldPhotos = photos.map(photo => ({ ...photo }));
-    const watermarkToggle = document.getElementById("watermarkToggle");
-    const oldWatermark = watermarkToggle ? watermarkToggle.checked : false;
-    const batchId = createBatchId();
-    let completed = 0;
-
-    button.disabled = true;
-    if (tg.MainButton) tg.MainButton.showProgress();
-    status.textContent = "Подготовка фотографий: 0 из " + files.length;
-
-    try {
-        if (!watermarkImage.complete) {
-            await new Promise((resolve, reject) => {
-                watermarkImage.onload = resolve;
-                watermarkImage.onerror = () => reject(new Error("Не удалось загрузить встроенный водяной знак."));
-            });
-        }
-
-        // Временный режим одного фото. Исходные настройки и фотографии будут восстановлены.
-        photoCount = 1;
-        currentTemplate = "1_single";
-        if (watermarkToggle) watermarkToggle.checked = true;
-
-        for (let i = 0; i < files.length; i++) {
-            status.textContent = "Обработка фото " + (i + 1) + " из " + files.length + ": " + files[i].name;
-            const image = await readImageFile(files[i]);
-            photos[0] = createPhoto();
-            photos[0].image = image;
-            photos[0].fileName = files[i].name;
-            const polygons = getPolygons();
-            fitPhotoToPolygon(0, polygons[0] || getFallbackPolygon());
-            photos[0].fitPending = false;
-            draw();
-
-            const blob = await createJpgBlob();
-            if (!blob) throw new Error("Не удалось создать JPG для файла " + files[i].name);
-            await uploadMultiPhoto(blob, tg.initData, batchId, i, files.length);
-            completed++;
-        }
-
-        status.textContent = "Передано в RED: " + completed + " из " + files.length + ". Фотографии появятся в этом чате альбомом.";
-        if (tg.showAlert) tg.showAlert("Все " + completed + " фотографий переданы в RED. Они скоро появятся в этом чате.");
-        else alert("Все фотографии переданы в RED.");
-    } catch (error) {
-        status.textContent = "Передано " + completed + " из " + files.length + ". Ошибка: " + error.message;
-        alert("Мультизагрузка остановлена. Передано " + completed + " из " + files.length + ".\n\n" + error.message);
-    } finally {
-        photoCount = oldCount;
-        currentTemplate = oldTemplate;
-        oldPhotos.forEach((photo, index) => { photos[index] = photo; });
-        if (watermarkToggle) watermarkToggle.checked = oldWatermark;
-        setPhotoCount(oldCount);
-        selectTemplate(oldTemplate);
-        draw();
-        button.disabled = false;
-        if (tg.MainButton) tg.MainButton.hideProgress();
-    }
-}
-
-document.getElementById("multiPhotoInput").addEventListener("change", function() {
-    const selected = this.files;
-    runMultiUpload(selected);
-    this.value = "";
-});
 
 /* =========================================================
   ПОДЕЛИТЬСЯ / СОХРАНИТЬ НА ТЕЛЕФОНЕ
@@ -4081,7 +3985,6 @@ async function shareImage() {
 setPhotoCount(2);
 
 draw();
-
 
 </script>
 
