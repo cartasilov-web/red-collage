@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <title>Конструктор коллажей 900×600</title>
@@ -434,21 +434,30 @@ button.active {
     }
 }
 
-/* Telegram Mini App: use the full available mobile viewport */
-html, body {
+/* Полноэкранная оболочка Telegram Mini App, по структуре RED Translator */
+html {
     min-height: 100%;
     min-height: 100dvh;
+    background: #eeeeee;
 }
 body {
-    padding-top: max(10px, env(safe-area-inset-top));
-    padding-right: max(10px, env(safe-area-inset-right));
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    padding-left: max(10px, env(safe-area-inset-left));
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: #eeeeee;
+    overscroll-behavior-y: contain;
+}
+.app {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: max(18px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
 }
 @media (max-width: 600px) {
-    body {
-        min-height: 100dvh;
-        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    .app {
+        padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
     .main, .editor, .controls { max-width: 100%; }
     .canvas-wrap, #canvas { width: 100%; }
@@ -458,6 +467,7 @@ body {
 </head>
 
 <body>
+<div class="app">
 
 <h1>Конструктор коллажа</h1>
 
@@ -879,26 +889,17 @@ body {
 </div>
 
 <script>
-/* Telegram Mini App: expand immediately, with fullscreen API when supported. */
+/* Инициализация Mini App по той же схеме, что и RED Translator. */
 (function () {
-    function expandTelegramApp() {
-        var tg = window.Telegram && window.Telegram.WebApp;
-        if (!tg) return;
-        try { tg.ready(); } catch (e) {}
-        try { tg.expand(); } catch (e) {}
-        if (typeof tg.requestFullscreen === "function") {
-            try {
-                var result = tg.requestFullscreen();
-                if (result && typeof result.catch === "function") result.catch(function () {});
-            } catch (e) {}
-        }
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+        tg.ready();
+        tg.expand();
+        try {
+            tg.setBackgroundColor('#eeeeee');
+            tg.setHeaderColor('#eeeeee');
+        } catch (e) {}
     }
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", expandTelegramApp, { once: true });
-    } else {
-        expandTelegramApp();
-    }
-    window.addEventListener("load", expandTelegramApp, { once: true });
 })();
 </script>
 <script>
@@ -3988,5 +3989,6 @@ draw();
 
 </script>
 
+</div>
 </body>
 </html>
