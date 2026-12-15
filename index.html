@@ -889,17 +889,25 @@ body {
 </div>
 
 <script>
-/* Инициализация Mini App по той же схеме, что и RED Translator. */
+/* COLLAGE использует обычное развернутое окно Mini App,
+   как RED Translator, без полноэкранного режима поверх системной области iPhone. */
 (function () {
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-        tg.ready();
-        tg.expand();
+    if (!tg) return;
+
+    try { tg.ready(); } catch (e) {}
+
+    // Если Telegram ранее оставил Mini App в fullscreen, возвращаем обычную шапку.
+    if (typeof tg.exitFullscreen === 'function') {
         try {
-            tg.setBackgroundColor('#eeeeee');
-            tg.setHeaderColor('#eeeeee');
+            const result = tg.exitFullscreen();
+            if (result && typeof result.catch === 'function') result.catch(function () {});
         } catch (e) {}
     }
+
+    try { tg.setHeaderColor('#101b2b'); } catch (e) {}
+    try { tg.setBackgroundColor('#eeeeee'); } catch (e) {}
+    try { tg.expand(); } catch (e) {}
 })();
 </script>
 <script>
