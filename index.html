@@ -3824,20 +3824,19 @@ canvas.addEventListener(
 
 
 /* =========================================================
-  СОЗДАНИЕ JPG
+  СОЗДАНИЕ И ВЫДАЧА JPG
 ========================================================= */
 
 function createJpgBlob() {
     return new Promise(function(resolve, reject) {
         try {
             if (!canvas || typeof canvas.toBlob !== "function") {
-                reject(new Error("Браузер не поддерживает экспорт Canvas."));
+                reject(new Error("Браузер не поддерживает создание JPG через Canvas."));
                 return;
             }
-
             canvas.toBlob(function(blob) {
                 if (!blob) {
-                    reject(new Error("Не удалось сформировать JPG из Canvas."));
+                    reject(new Error("Canvas вернул пустой файл. Проверьте, загружены ли фотографии."));
                     return;
                 }
                 resolve(blob);
@@ -3848,56 +3847,61 @@ function createJpgBlob() {
     });
 }
 
+function createJpgDataUrl() {
+    if (!canvas || typeof canvas.toDataURL !== "function") {
+        throw new Error("Браузер не поддерживает экспорт Canvas.");
+    }
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+    if (!dataUrl || dataUrl === "data:,") {
+        throw new Error("Не удалось сформировать JPG. Возможно, холст пуст или слишком велик.");
+    }
+    return dataUrl;
+}
 
-/* =========================================================
-  НАДЁЖНАЯ ВЫДАЧА JPG: АВТОСКАЧИВАНИЕ + РУЧНАЯ ССЫЛКА
-========================================================= */
-
-let lastExportUrl = null;
-
-function showDownloadFallback(url) {
+function showDownloadFallback(dataUrl) {
     let box = document.getElementById("exportFallback");
     if (!box) {
         box = document.createElement("div");
         box.id = "exportFallback";
-        box.style.cssText = "margin-top:10px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:14px;line-height:1.5;";
+        box.style.cssText = "margin-top:10px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:14px;line-height:1.6;";
         const shareButton = document.querySelector("button.share");
-        if (shareButton && shareButton.parentNode) {
-            shareButton.parentNode.insertBefore(box, shareButton.nextSibling);
-        } else {
-            document.body.appendChild(box);
-        }
+        if (shareButton && shareButton.parentNode) shareButton.parentNode.insertBefore(box, shareButton.nextSibling);
+        else document.body.appendChild(box);
     }
+    box.replaceChildren();
 
-    box.innerHTML = "";
     const note = document.createElement("div");
-    note.textContent = "Если файл не скачался автоматически, нажмите:";
-    note.style.marginBottom = "6px";
+    note.textContent = "JPG готов. Если загрузка не началась, откройте изображение и сохраните его через меню браузера:";
+    note.style.marginBottom = "8px";
 
     const link = document.createElement("a");
-    link.href = url;
+    link.href = dataUrl;
     link.download = "collage_900x600.jpg";
+    link.target = "_blank";
+    link.rel = "noopener";
     link.textContent = "⬇ Скачать JPG";
-    link.style.cssText = "display:inline-block;padding:8px 12px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none;font-weight:bold;";
+    link.style.cssText = "display:inline-block;padding:9px 14px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none;font-weight:bold;margin-right:8px;";
 
-    box.appendChild(note);
-    box.appendChild(link);
+    const openLink = document.createElement("a");
+    openLink.href = dataUrl;
+    openLink.target = "_blank";
+    openLink.rel = "noopener";
+    openLink.textContent = "Открыть изображение";
+    openLink.style.cssText = "display:inline-block;padding:9px 12px;color:#1d4ed8;font-weight:bold;";
+
+    box.append(note, link, openLink);
     box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-
-async function exportImage() {
+/* Основная кнопка: синхронный экспорт через data URL.
+   Это не зависит от асинхронного toBlob и временных blob:-ссылок. */
+function exportImage() {
     try {
-        const blob = await createJpgBlob();
-        if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
-        lastExportUrl = URL.createObjectURL(blob);
-
-        // Оставляем ссылку на странице: Telegram Desktop и встроенные браузеры
-        // могут блокировать программный запуск загрузки.
-        showDownloadFallback(lastExportUrl);
+        const dataUrl = createJpgDataUrl();
+        showDownloadFallback(dataUrl);
 
         const link = document.createElement("a");
-        link.href = lastExportUrl;
+        link.href = dataUrl;
         link.download = "collage_900x600.jpg";
         link.style.display = "none";
         document.body.appendChild(link);
@@ -3905,50 +3909,31 @@ async function exportImage() {
         link.remove();
     } catch (error) {
         console.error("COLLAGE export error:", error);
-        alert("Не удалось сохранить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
+        alert("Не удалось подготовить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
     }
 }
 
-
-/* =========================================================
-  ПОДЕЛИТЬСЯ / СОХРАНИТЬ
-========================================================= */
-
+/* На телефоне сохраняем штатное системное меню. На ПК используем
+   прямой data URL, который можно скачать или открыть в новой вкладке. */
 async function shareImage() {
-    let blob;
-    try {
-        blob = await createJpgBlob();
-    } catch (error) {
-        console.error("COLLAGE share error:", error);
-        alert("Не удалось подготовить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
+    if (!navigator.share || !navigator.canShare) {
+        exportImage();
         return;
     }
 
-    const file = new File([blob], "collage_900x600.jpg", { type: "image/jpeg" });
-
-    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        try {
-            await navigator.share({ files: [file], title: "Коллаж 900×600" });
+    try {
+        const blob = await createJpgBlob();
+        const file = new File([blob], "collage_900x600.jpg", { type: "image/jpeg" });
+        if (!navigator.canShare({ files: [file] })) {
+            exportImage();
             return;
-        } catch (error) {
-            if (error && error.name === "AbortError") return;
-            console.warn("COLLAGE native share unavailable, switching to download:", error);
         }
+        await navigator.share({ files: [file], title: "Коллаж 900×600" });
+    } catch (error) {
+        if (error && error.name === "AbortError") return;
+        console.warn("COLLAGE share fallback:", error);
+        exportImage();
     }
-
-    // На ПК и в Telegram Desktop системного меню Share обычно нет.
-    // Выдаём JPG тем же надёжным способом с видимой ручной ссылкой.
-    if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
-    lastExportUrl = URL.createObjectURL(blob);
-    showDownloadFallback(lastExportUrl);
-
-    const link = document.createElement("a");
-    link.href = lastExportUrl;
-    link.download = "collage_900x600.jpg";
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
 }
 
 
