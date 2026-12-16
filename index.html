@@ -3893,20 +3893,70 @@ function showDownloadFallback(dataUrl) {
     box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-/* Основная кнопка: синхронный экспорт через data URL.
-   Это не зависит от асинхронного toBlob и временных blob:-ссылок. */
-function exportImage() {
-    try {
-        const dataUrl = createJpgDataUrl();
-        showDownloadFallback(dataUrl);
+/* Основная кнопка: в Telegram отправляем JPG через облачный мост RED.
+   В обычном браузере сохраняем стандартное скачивание. */
+async function exportImage() {
+    const tg = window.Telegram && window.Telegram.WebApp
+        ? window.Telegram.WebApp
+        : null;
 
+    try {
+        const blob = await createJpgBlob();
+        if (!blob) {
+            alert("Не удалось создать изображение.");
+            return;
+        }
+
+        /* Облачная передача в RED. Этот путь работает и в Telegram Desktop,
+           и в Telegram на телефоне. */
+        if (tg && tg.initData) {
+            const relayUrl = "https://red-collage-relay.red-gagauzia9.workers.dev";
+            try {
+                if (tg.MainButton && typeof tg.MainButton.showProgress === "function") {
+                    tg.MainButton.showProgress();
+                }
+                const response = await fetch(relayUrl + "/upload", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "image/jpeg",
+                        "X-Telegram-Init-Data": tg.initData
+                    },
+                    body: blob
+                });
+                const result = await response.json();
+                if (!response.ok || !result.ok) {
+                    throw new Error(result.error || "Не удалось передать коллаж в RED.");
+                }
+                if (typeof tg.showAlert === "function") {
+                    tg.showAlert("Готово! Коллаж передан RED и скоро появится в этом чате.");
+                } else {
+                    alert("Готово! Коллаж передан RED и скоро появится в этом чате.");
+                }
+            } catch (error) {
+                console.error("COLLAGE relay error:", error);
+                const message = error && error.message ? error.message : "неизвестная ошибка";
+                if (typeof tg.showAlert === "function") {
+                    tg.showAlert("Не удалось передать JPG в RED: " + message);
+                } else {
+                    alert("Не удалось передать JPG в RED: " + message);
+                }
+            } finally {
+                if (tg.MainButton && typeof tg.MainButton.hideProgress === "function") {
+                    tg.MainButton.hideProgress();
+                }
+            }
+            return;
+        }
+
+        /* Вне Telegram оставляем скачивание на компьютер. */
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.href = dataUrl;
+        link.href = url;
         link.download = "collage_900x600.jpg";
-        link.style.display = "none";
         document.body.appendChild(link);
         link.click();
         link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
     } catch (error) {
         console.error("COLLAGE export error:", error);
         alert("Не удалось подготовить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
