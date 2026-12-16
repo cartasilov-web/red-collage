@@ -3858,108 +3858,68 @@ function createJpgDataUrl() {
     return dataUrl;
 }
 
-function showDownloadFallback(dataUrl) {
-    let box = document.getElementById("exportFallback");
-    if (!box) {
-        box = document.createElement("div");
-        box.id = "exportFallback";
-        box.style.cssText = "margin-top:10px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:14px;line-height:1.6;";
-        const shareButton = document.querySelector("button.share");
-        if (shareButton && shareButton.parentNode) shareButton.parentNode.insertBefore(box, shareButton.nextSibling);
-        else document.body.appendChild(box);
-    }
-    box.replaceChildren();
-
-    const note = document.createElement("div");
-    note.textContent = "JPG готов. Если загрузка не началась, откройте изображение и сохраните его через меню браузера:";
-    note.style.marginBottom = "8px";
-
+function downloadJpg(blob) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = dataUrl;
+    link.href = url;
     link.download = "collage_900x600.jpg";
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.textContent = "⬇ Скачать JPG";
-    link.style.cssText = "display:inline-block;padding:9px 14px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none;font-weight:bold;margin-right:8px;";
-
-    const openLink = document.createElement("a");
-    openLink.href = dataUrl;
-    openLink.target = "_blank";
-    openLink.rel = "noopener";
-    openLink.textContent = "Открыть изображение";
-    openLink.style.cssText = "display:inline-block;padding:9px 12px;color:#1d4ed8;font-weight:bold;";
-
-    box.append(note, link, openLink);
-    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
 }
 
-/* Основная кнопка: в Telegram отправляем JPG через облачный мост RED.
-   В обычном браузере сохраняем стандартное скачивание. */
+/* В Telegram отправляем JPG через Cloudflare relay в RED.
+   В обычном браузере оставляем прямое скачивание файла. */
 async function exportImage() {
-    const tg = window.Telegram && window.Telegram.WebApp
-        ? window.Telegram.WebApp
-        : null;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const button = document.querySelector("button.export");
+    const originalText = button ? button.textContent : "";
 
     try {
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Подготовка JPG…";
+        }
+
         const blob = await createJpgBlob();
-        if (!blob) {
-            alert("Не удалось создать изображение.");
-            return;
+        if (!blob.size || blob.size > 20 * 1024 * 1024) {
+            throw new Error("Размер JPG должен быть от 1 байта до 20 МБ.");
         }
 
-        /* Облачная передача в RED. Этот путь работает и в Telegram Desktop,
-           и в Telegram на телефоне. */
         if (tg && tg.initData) {
-            const relayUrl = "https://red-collage-relay.red-gagauzia9.workers.dev";
-            try {
-                if (tg.MainButton && typeof tg.MainButton.showProgress === "function") {
-                    tg.MainButton.showProgress();
-                }
-                const response = await fetch(relayUrl + "/upload", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "image/jpeg",
-                        "X-Telegram-Init-Data": tg.initData
-                    },
-                    body: blob
-                });
-                const result = await response.json();
-                if (!response.ok || !result.ok) {
-                    throw new Error(result.error || "Не удалось передать коллаж в RED.");
-                }
-                if (typeof tg.showAlert === "function") {
-                    tg.showAlert("Готово! Коллаж передан RED и скоро появится в этом чате.");
-                } else {
-                    alert("Готово! Коллаж передан RED и скоро появится в этом чате.");
-                }
-            } catch (error) {
-                console.error("COLLAGE relay error:", error);
-                const message = error && error.message ? error.message : "неизвестная ошибка";
-                if (typeof tg.showAlert === "function") {
-                    tg.showAlert("Не удалось передать JPG в RED: " + message);
-                } else {
-                    alert("Не удалось передать JPG в RED: " + message);
-                }
-            } finally {
-                if (tg.MainButton && typeof tg.MainButton.hideProgress === "function") {
-                    tg.MainButton.hideProgress();
-                }
+            if (button) button.textContent = "Отправка в RED…";
+            const response = await fetch("https://red-collage-relay.red-gagauzia9.workers.dev/upload", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "image/jpeg",
+                    "X-Telegram-Init-Data": tg.initData
+                },
+                body: blob,
+                cache: "no-store"
+            });
+
+            const responseText = await response.text();
+            let result = {};
+            try { result = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+            if (!response.ok || !result.ok) {
+                throw new Error(result.error || ("Cloudflare вернул HTTP " + response.status));
             }
+
+            alert("Коллаж передан RED. Он появится в этом чате отдельным JPG-файлом.");
             return;
         }
 
-        /* Вне Telegram оставляем скачивание на компьютер. */
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "collage_900x600.jpg";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+        downloadJpg(blob);
     } catch (error) {
         console.error("COLLAGE export error:", error);
-        alert("Не удалось подготовить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
+        alert("Не удалось отправить/сохранить JPG: " + (error && error.message ? error.message : "неизвестная ошибка"));
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = originalText || "⬇️ Сохранить JPG";
+        }
     }
 }
 
